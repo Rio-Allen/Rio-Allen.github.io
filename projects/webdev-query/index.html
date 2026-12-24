@@ -1,0 +1,3610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Development Query 合成方法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Cpath d='M16.3 17.2L21.3 22.6' stroke='%232563EB' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11' stroke='%23111318' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    /* =========================================================================
+       Antigravity Light Workspace × Minimalist Technical Narrative
+       >95% Monochrome White/Gray + Single Logical Blue Accent (#2563EB)
+       ========================================================================= */
+    :root {
+      --shell-bg: #f7f7f8;
+      --sidebar-active: #e6e6e9;
+      --sidebar-hover: #ececef;
+      --sheet-bg: #ffffff;
+      --surface: #fafafb;
+      --surface-subtle: #f3f4f6;
+
+      --ink: #111318;
+      --ink-body: #272b33;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --border-soft: #f1f2f5;
+
+      --accent: #2563eb;
+      --accent-tint: #eff4ff;
+      --accent-border: #93c5fd;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+      --sidebar-w: 236px;
+      --prose-w: 960px;
+      --wide-w: 960px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--shell-bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--ink-body);
+      background: var(--shell-bg);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    /* =========================================================================
+       Antigravity Shell Layout (Fixed Soft-Gray Rail + Rounded Pure-White Sheet)
+       ========================================================================= */
+    .workspace {
+      display: flex;
+      min-height: 100vh;
+      background: var(--shell-bg);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 10px 14px 12px;
+      background: var(--shell-bg);
+      transition: width 0.2s ease, padding 0.2s ease, opacity 0.16s ease;
+      overflow: hidden;
+    }
+
+    .workspace.sidebar-collapsed .sidebar {
+      width: 0;
+      padding-left: 0;
+      padding-right: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 36px;
+      padding: 0 6px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.8px;
+      font-weight: 580;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-secondary);
+      transition: background 0.14s ease, color 0.14s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-group-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      font-weight: 450;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      background: var(--sidebar-active);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    /* Main White Sheet */
+    .sheet-wrap {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px 10px 2px;
+    }
+
+    .workspace.sidebar-collapsed .sheet-wrap {
+      padding-left: 10px;
+    }
+
+    .sheet {
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 14px;
+      min-height: calc(100vh - 18px);
+    }
+
+    .sheet-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 46px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-soft);
+      border-radius: 14px 14px 0 0;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+    }
+
+    .sheet-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expand-btn {
+      display: none;
+    }
+
+    .workspace.sidebar-collapsed .expand-btn {
+      display: inline-flex;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .breadcrumb span.sep {
+      margin: 0 6px;
+      color: var(--ink-muted);
+    }
+
+    .sheet-body {
+      max-width: calc(var(--wide-w) + 88px);
+      margin: 0 auto;
+      padding: 52px 44px 96px;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    .wide {
+      max-width: var(--wide-w);
+    }
+
+    /* =========================================================================
+       Typography & Spacing
+       ========================================================================= */
+    h1 {
+      font-size: clamp(28px, 3.1vw, 34px);
+      font-weight: 580;
+      line-height: 1.32;
+      letter-spacing: -0.022em;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+
+    .lead {
+      font-size: 16.5px;
+      line-height: 1.75;
+      color: var(--ink-body);
+      margin-bottom: 30px;
+    }
+
+    /* Minimal Frameless KPI Row */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 34px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 25px;
+      font-weight: 580;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .kpi-cap {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    /* Section Hierarchy */
+    section {
+      scroll-margin-top: 70px;
+    }
+
+    section + section {
+      margin-top: 84px;
+      padding-top: 42px;
+      border-top: 1px solid var(--border);
+    }
+
+    h2 {
+      font-size: 25px;
+      font-weight: 560;
+      line-height: 1.32;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .section-intro {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--ink-secondary);
+      margin-bottom: 32px;
+    }
+
+    strong {
+      font-weight: 560;
+      color: var(--ink);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+
+    /* =========================================================================
+       Clean Hairline Feature Grid (Zero Heavy Card Boxes)
+       ========================================================================= */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 36px;
+      margin-bottom: 26px;
+    }
+
+    .feature-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px 28px;
+    }
+
+    .feature-grid.cols-1 {
+      grid-template-columns: 1fr;
+      max-width: var(--prose-w);
+      gap: 22px;
+    }
+
+    .feature-item {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .feature-item.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .feature-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .feature-idx {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .feature-title {
+      font-size: 15.5px;
+      font-weight: 560;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .feature-desc {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: var(--ink-body);
+    }
+
+    .subblock-head {
+      margin: 6px 0 16px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .diagram-card + .subblock-head {
+      margin-top: 44px;
+    }
+
+    .subblock-title {
+      font-size: 17px;
+      font-weight: 560;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .subblock-note {
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 540;
+      line-height: 1.45;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      margin-left: 6px;
+      white-space: nowrap;
+    }
+
+    .status-pill.plan {
+      background: var(--accent-tint);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .matrix-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .diagram-card + .matrix-card {
+      margin-top: 28px;
+    }
+
+    .matrix-head {
+      padding: 11px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--ink);
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.8px;
+      line-height: 1.62;
+      min-width: 720px;
+    }
+
+    .matrix-table th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: 12.5px;
+      font-weight: 560;
+      color: var(--ink-secondary);
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .matrix-table td {
+      padding: 13px 16px;
+      color: var(--ink-body);
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+
+    .matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .matrix-table tr.row-highlight td {
+      background: rgba(239, 244, 255, 0.42);
+    }
+
+    /* =========================================================================
+       SVG Principle Diagram Frames
+       ========================================================================= */
+    .diagram-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .diagram-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 18px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .diagram-title {
+      font-weight: 550;
+      color: var(--ink);
+    }
+
+    .diagram-body {
+      padding: 20px 22px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .diagram-body svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .diagram-cap {
+      padding: 11px 18px;
+      border-top: 1px solid var(--border-soft);
+      background: #ffffff;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    /* =========================================================================
+       Training Artifact Samples Showcase (By Content Taxonomy Label)
+       ========================================================================= */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 5px;
+      background: var(--shell-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 18px;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 560;
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.06);
+    }
+
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      font-weight: 480;
+    }
+
+    .tab-btn.active .tab-count {
+      color: var(--accent);
+      font-weight: 560;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .tab-pane-note {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      margin-bottom: 18px;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .sample-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sample-card:hover,
+    .sample-card:focus-visible {
+      border-color: #cbd5e1;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      outline: none;
+    }
+
+    .sample-thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .sample-thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.24s ease;
+    }
+
+    .sample-card:hover .sample-thumb img {
+      transform: scale(1.025);
+    }
+
+    .play-pill {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(17, 19, 24, 0.72);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 1.5px;
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .sample-card:hover .play-pill {
+      background: var(--accent);
+      transform: scale(1.06);
+    }
+
+    .sample-body {
+      padding: 13px 15px 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 6px;
+    }
+
+    .sample-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sample-title {
+      font-size: 14.5px;
+      font-weight: 570;
+      color: var(--ink);
+      line-height: 1.38;
+    }
+
+    .sample-cat {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 120px;
+      flex-shrink: 0;
+    }
+
+    .sample-desc {
+      font-size: 13px;
+      line-height: 1.58;
+      color: var(--ink-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .sample-meta {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      padding-top: 7px;
+      margin-top: 2px;
+      border-top: 1px solid var(--border-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Footer */
+    .sheet-foot {
+      margin-top: 76px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .sheet-foot a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .sheet-foot a:hover {
+      color: var(--ink);
+    }
+
+    /* =========================================================================
+       Fullscreen Video Lightbox
+       ========================================================================= */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 17, 22, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 32px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-top {
+      width: 100%;
+      max-width: 1240px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      color: #f8fafc;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .lightbox-caption {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .lightbox-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-title-row strong {
+      font-weight: 580;
+      font-size: 15.5px;
+      color: #ffffff;
+    }
+
+    .lightbox-cat {
+      font-size: 12.5px;
+      color: #93c5fd;
+    }
+
+    .lightbox-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .lightbox-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .lb-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .lightbox-stage {
+      width: 100%;
+      max-width: 1240px;
+      max-height: calc(100vh - 130px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-stage video {
+      max-width: 100%;
+      max-height: calc(100vh - 130px);
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+      background: #0b0d12;
+    }
+
+    /* =========================================================================
+       Responsive Rules
+       ========================================================================= */
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 1024px) {
+      .sidebar {
+        display: none;
+      }
+      .sheet-wrap {
+        padding: 0;
+      }
+      .sheet {
+        border-radius: 0;
+        border: none;
+        min-height: 100vh;
+      }
+      .sheet-bar {
+        border-radius: 0;
+        padding: 0 18px;
+      }
+      .expand-btn {
+        display: none !important;
+      }
+      .mobile-nav {
+        display: flex;
+        gap: 16px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        background: var(--shell-bg);
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-nav a {
+        font-size: 13px;
+        color: var(--ink-secondary);
+        text-decoration: none;
+        white-space: nowrap;
+        font-weight: 500;
+      }
+      .mobile-nav a.active {
+        color: var(--ink);
+      }
+      .sheet-body {
+        padding: 36px 20px 72px;
+      }
+      .kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .feature-grid,
+      .feature-grid.cols-3 {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .feature-item.span-2 {
+        grid-column: auto;
+      }
+      .sample-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .lightbox-top {
+        flex-direction: column;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .diagram-body svg {
+        min-width: 680px;
+      }
+      .sample-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace" id="workspace">
+    <!-- ===================================================================
+         Antigravity Quiet Left Sidebar
+         =================================================================== -->
+    <aside class="sidebar" aria-label="文档导航">
+      <div>
+        <div class="sidebar-top">
+          <a href="#overview" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7.2" fill="#FFFFFF" stroke="#111318" stroke-width="2.3"/>
+              <path d="M16.3 17.2L21.3 22.6" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11" stroke="#111318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Query 合成方法</span>
+          </a>
+          <button class="icon-btn" id="collapseBtn" title="收起目录" aria-label="收起目录">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="sidebarNav">
+          <div>
+            <div class="nav-group-label">概览</div>
+            <ul class="nav-list">
+              <li><a href="#overview" class="nav-link active">方法概览</a></li>
+            </ul>
+          </div>
+          <div>
+            <div class="nav-group-label">合成体系与演进</div>
+            <ul class="nav-list">
+              <li><a href="#taxonomy" class="nav-link">01 · 四维标签体系</a></li>
+              <li><a href="#online-logs" class="nav-link">02 · 线上日志回捞</a></li>
+              <li><a href="#artifact-reverse" class="nav-link">03 · 真实产物逆向</a></li>
+              <li><a href="#future-plan" class="nav-link">04 · 不足与未来计划</a></li>
+              <li><a href="#showcase" class="nav-link">05 · 训练产物样例</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         Pure White Main Sheet
+         =================================================================== -->
+    <div class="sheet-wrap">
+      <main class="sheet">
+        <header class="sheet-bar">
+          <div class="sheet-bar-left">
+            <button class="icon-btn expand-btn" id="expandBtn" title="展开目录" aria-label="展开目录">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+            </button>
+            <div class="breadcrumb">
+              <strong>Web Development Query 合成方法</strong><span class="sep">/</span><span id="crumbCurrent">方法概览</span>
+            </div>
+          </div>
+        </header>
+
+        <nav class="mobile-nav" id="mobileNav" aria-label="章节跳转">
+          <a href="#overview" class="active">方法概览</a>
+          <a href="#taxonomy">01 四维标签体系</a>
+          <a href="#online-logs">02 线上日志回捞</a>
+          <a href="#artifact-reverse">03 真实产物逆向</a>
+          <a href="#future-plan">04 不足与未来计划</a>
+          <a href="#showcase">05 训练产物样例</a>
+        </nav>
+
+        <div class="sheet-body">
+          <!-- ===============================================================
+               0. 方法概览
+               =============================================================== -->
+          <section id="overview">
+            <div class="prose">
+              <h1>Web Development Query 合成方法</h1>
+              <p class="lead">
+                面向大规模 Web 前端与交互式视觉编程训练，先建立四维细粒度标签体系刻画任务空间，再围绕<strong>线上日志回捞</strong>（重在自包含清洗与语义去重）与<strong>真实产物逆向</strong>（结构化描述分级改写 <code>L1~L3</code> 文本需求 / 多模态视觉参考直输复刻）两条核心路线构建百万级题库，并将 Query 合成形态与下游<strong>产物质量验证、拒绝采样（Rejection Sampling）及 RL</strong> 奖励设计对齐闭环。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="kpi-strip">
+                <div>
+                  <div class="kpi-val">110万+</div>
+                  <div class="kpi-cap">累计入库自包含 Query</div>
+                </div>
+                <div>
+                  <div class="kpi-val">4维体系</div>
+                  <div class="kpi-cap">391 分类标签 + 4 档难度</div>
+                </div>
+                <div>
+                  <div class="kpi-val">2大路线</div>
+                  <div class="kpi-cap">线上日志回捞 + 真实产物逆向</div>
+                </div>
+                <div>
+                  <div class="kpi-val">21.7万+</div>
+                  <div class="kpi-cap">已蒸馏高质量训练轨迹</div>
+                </div>
+              </div>
+
+              <!-- 图 0：四维标签体系治理下的两大合成路线与验证闭环总览图 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 0 · 四维标签体系治理下的两大 Query 合成路线与验证闭环总览</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 250" aria-label="四维标签体系治理下的两大 Query 合成路线与验证闭环总览图">
+                    <defs>
+                      <marker id="arr0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#60a5fa"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Top Center Governance Bar (Calm Soft Blue) -->
+                    <rect x="206" y="14" width="468" height="50" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="35" text-anchor="middle" font-size="12.6" font-weight="580" fill="#2563eb">01 · 四维标签体系（内容形态 × 交互与实现技术 × 任务意图 × 客观难度）</text>
+                    <text x="440" y="53" text-anchor="middle" font-size="11.2" fill="#272b33">Qwen3.5-2B 小模型全库打标 · 诊断赛道偏移 · 驱动长尾扩增与采样配比</text>
+
+                    <!-- Single Clean Vertical Connector -->
+                    <line x1="440" y1="64" x2="440" y2="86" stroke="#60a5fa" stroke-width="1.3" marker-end="url(#arr0b)"/>
+
+                    <!-- Left Column: Multi-Source Inputs (Neutral) -->
+                    <rect x="12" y="88" width="162" height="148" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="93" y="110" text-anchor="middle" font-size="12.3" font-weight="580" fill="#111318">多源原始输入</text>
+
+                    <rect x="24" y="120" width="138" height="48" rx="6" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="93" y="140" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">千万级线上对话</text>
+                    <text x="93" y="157" text-anchor="middle" font-size="10.7" fill="#5c6470">建站日志 + 编程网关</text>
+
+                    <rect x="24" y="176" width="138" height="48" rx="6" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="93" y="196" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">真实网页与游戏</text>
+                    <text x="93" y="213" text-anchor="middle" font-size="10.7" fill="#5c6470">75.2 万站 + 39 万游戏</text>
+
+                    <!-- Center Column: Two Main Synthesis Routes (Uniform Soft Blue Cards) -->
+                    <rect x="206" y="88" width="468" height="148" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="440" y="110" text-anchor="middle" font-size="12.3" font-weight="580" fill="#111318">两大 Query 合成主路线</text>
+
+                    <rect x="220" y="120" width="440" height="48" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="140" text-anchor="middle" font-size="12.1" font-weight="580" fill="#2563eb">02 · 路线一：线上日志回捞（保真实分布与百万基数，约 98 万条）</text>
+                    <text x="440" y="158" text-anchor="middle" font-size="11.1" fill="#272b33">自包含性清洗（剥壳回填 / 拦截残缺续改） + 长度自适应语义聚类去重</text>
+
+                    <rect x="220" y="176" width="440" height="48" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="196" text-anchor="middle" font-size="12.1" font-weight="580" fill="#2563eb">03 · 路线二：真实产物逆向（突破短指令上限，统一网页与游戏）</text>
+                    <text x="440" y="214" text-anchor="middle" font-size="11.1" fill="#272b33">子路线 A：打结构化描述 → L1~L3 文本改写 ｜ 子路线 B：图/视频直输要求复刻</text>
+
+                    <!-- Right Column: Stratified Pool & Verification Loop (Neutral) -->
+                    <rect x="706" y="88" width="162" height="148" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="787" y="110" text-anchor="middle" font-size="12.3" font-weight="580" fill="#111318">产物验证与后训练</text>
+
+                    <rect x="718" y="120" width="138" height="48" rx="6" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="787" y="140" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">开放多解任务池</text>
+                    <text x="787" y="157" text-anchor="middle" font-size="10.7" fill="#5c6470">对接无参考自动评价</text>
+
+                    <rect x="718" y="176" width="138" height="48" rx="6" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="787" y="196" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">有参考锚点任务池</text>
+                    <text x="787" y="213" text-anchor="middle" font-size="10.7" fill="#5c6470">视觉对比驱动 RS / RL</text>
+
+                    <!-- Pure Parallel Horizontal Connectors (Zero Crossing Lines) -->
+                    <line x1="174" y1="144" x2="204" y2="144" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr0)"/>
+                    <line x1="174" y1="200" x2="204" y2="200" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr0)"/>
+                    <line x1="674" y1="144" x2="704" y2="144" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr0)"/>
+                    <line x1="674" y1="200" x2="704" y2="200" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr0)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               1. 四维标签体系
+               =============================================================== -->
+          <section id="taxonomy">
+            <div class="prose">
+              <h2>四维标签体系：定义任务空间与驱动全链路数据配比</h2>
+              <p class="section-intro">
+                在大规模采集与合成之前，先建立统一的四维分类学体系，看清百万级题库的真实构成、识别训练与评测的赛道错位，并反过来指导长尾合成与训练采样权重。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid cols-1">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">四维正交分类学</div>
+                  </div>
+                  <p class="feature-desc">
+                    从四个正交维度刻画每条需求：一是<strong>内容形态</strong>（网站与应用、游戏、图形作品、数据与知识可视化、3D 内容等 9 大类 84 子类，支持多选）；二是<strong>交互能力与实现技术</strong>（业务操作、游戏机制、流程控制、Web 界面与三维渲染等 14 大类 56 子类，支持多选）；三是<strong>任务意图</strong>（新建、改造、理解验证 3 大类 17 子类，单选为主，前三维共 391 个细粒度标签）；四是<strong>客观难度标尺</strong>，摒弃按字数长短粗分难度的做法，纯从需求文本提取<strong>模块规模、状态交互、算法与渲染深度、工程栈要求、保真要求、规格开放度</strong> 6 个量化信号映射为 1~4 档难度，实测与真实执行轮次呈强单调正相关（Spearman <code>0.71</code>，1 至 4 档中位轮次依次为 16、19、23、41 轮）。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">教师标注蒸馏 2B 轻量打标小模型</div>
+                  </div>
+                  <p class="feature-desc">
+                    先以 <code>DeepSeek-V4.1-Flash</code> 作为教师模型生成标注数据，构建全量去重并严格剔除评测集的 <strong>147.6 万条</strong>（<code>1,475,650</code> 条）四体系混合训练集——包含 <strong>Visual Coding 45 万条</strong>、预中训练通用语料 45 万条、通用 Code Query 29.4 万条与 Work Agent 28.2 万条；再以 <strong><code>Qwen3.5-2B-Base</code></strong> 为基座全参数微调 2 个 Epoch（约 13.9 亿 Tokens），单模型联合覆盖四套体系。蒸馏后的 2B 小模型单张 H 卡推理吞吐超 <code>200 条/秒</code>，与教师标签吻合度（Micro-F1）约 <code>85.1%</code>（多标签场景下教师自身重复打标一致率约 <code>90%</code>，JSON 格式错误率 <code>0%</code>），已完成百万级正式库 95.2% 样本覆盖，并据此及时纠偏早期“训练偏游戏、评测偏网页”的赛道分布错位。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 1 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 1 · 四维正交标签体系结构、Qwen3.5-2B 蒸馏打标与闭环治理原理图</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 296" aria-label="四维正交标签体系结构、Qwen3.5-2B 蒸馏打标与闭环治理原理图">
+                    <defs>
+                      <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr1b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left Column: 4D Taxonomy Definition (Outer Schema -> Neutral White/Gray) -->
+                    <rect x="12" y="14" width="248" height="268" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="136" y="39" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">四维正交分类学空间</text>
+
+                    <rect x="22" y="53" width="228" height="48" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="136" y="73" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">维度一 · 内容形态（9 大类 / 多选）</text>
+                    <text x="136" y="91" text-anchor="middle" font-size="11" fill="#5c6470">网站 55.8% · 游戏 31.3% · 可视化 / 3D</text>
+
+                    <rect x="22" y="109" width="228" height="48" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="136" y="129" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">维度二 · 交互与实现技术（14 大类）</text>
+                    <text x="136" y="147" text-anchor="middle" font-size="11" fill="#5c6470">业务操作 · 游戏机制 · 流程 · 前端 / 3D</text>
+
+                    <rect x="22" y="165" width="228" height="48" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="136" y="185" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">维度三 · 任务意图（3 大类 / 单选）</text>
+                    <text x="136" y="203" text-anchor="middle" font-size="11" fill="#5c6470">新建 99.1% · 改造作品 · 理解与验证</text>
+
+                    <rect x="22" y="221" width="228" height="48" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="136" y="241" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">维度四 · 客观难度（6 信号 → 4 档）</text>
+                    <text x="136" y="259" text-anchor="middle" font-size="11" fill="#5c6470">1~4 档中位轮次：16 → 19 → 23 → 41 轮</text>
+
+                    <!-- Center Column: Automated Labeling & Governance Engine (All 3 Items Uniformly Blue) -->
+                    <rect x="296" y="14" width="306" height="268" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="449" y="39" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">轻量小模型打标与分布调控引擎</text>
+
+                    <rect x="314" y="56" width="270" height="62" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="449" y="78" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">① Qwen3.5-2B-Base 四体系联合蒸馏</text>
+                    <text x="449" y="97" text-anchor="middle" font-size="11.3" fill="#272b33">147.6 万训练样本（含 VC 45 万）· Micro-F1 85.1%</text>
+                    <text x="449" y="112" text-anchor="middle" font-size="11" fill="#5c6470">单卡吞吐 200+ 条/秒 · 完成百万题库 95.2% 覆盖</text>
+
+                    <rect x="314" y="130" width="270" height="62" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="449" y="152" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">② 百万题库分布画像与错位诊断</text>
+                    <text x="449" y="172" text-anchor="middle" font-size="11.4" fill="#272b33">定量识别训练语料与评测集的主赛道偏移</text>
+                    <text x="449" y="186" text-anchor="middle" font-size="11" fill="#5c6470">定位 3D、数据与知识可视化等稀缺长尾桶</text>
+
+                    <rect x="314" y="204" width="270" height="62" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="449" y="226" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">③ 采样权重调控与跨标签杂交驱动</text>
+                    <text x="449" y="246" text-anchor="middle" font-size="11.4" fill="#272b33">高复杂度合成集高权重 · 海量日志低基础权重</text>
+                    <text x="449" y="260" text-anchor="middle" font-size="11" fill="#5c6470">抽样正交标签组合指导新变体定向扩增</text>
+
+                    <!-- Right Column: Downstream Closed-Loop Actions (Outer Neutral) -->
+                    <rect x="638" y="14" width="230" height="268" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="753" y="39" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">全链路下游应用出口</text>
+
+                    <rect x="654" y="58" width="198" height="60" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="753" y="81" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">按搜索词矩阵定向找源</text>
+                    <text x="753" y="101" text-anchor="middle" font-size="11.5" fill="#5c6470">组合行业×形态挖掘高价值站点</text>
+
+                    <rect x="654" y="132" width="198" height="60" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="753" y="155" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">按难度与类别分桶供训</text>
+                    <text x="753" y="175" text-anchor="middle" font-size="11.5" fill="#5c6470">控制简单直出与长程工程题比例</text>
+
+                    <rect x="654" y="206" width="198" height="60" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="753" y="229" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">均衡采样构建评测基准</text>
+                    <text x="753" y="249" text-anchor="middle" font-size="11.5" fill="#5c6470">按标签桶覆盖网页/可视化/3D/游戏</text>
+
+                    <!-- Connectors -->
+                    <line x1="260" y1="148" x2="294" y2="148" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr1b)"/>
+                    <line x1="602" y1="88" x2="652" y2="88" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr1)"/>
+                    <line x1="602" y1="162" x2="652" y2="162" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr1)"/>
+                    <line x1="602" y1="236" x2="652" y2="236" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr1)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               2. 路线一：线上日志回捞
+               =============================================================== -->
+          <section id="online-logs">
+            <div class="prose">
+              <h2>路线一 · 线上日志回捞：自包含清洗与自适应去重提纯百万基数</h2>
+              <p class="section-intro">
+                线上低代码建站平台与多渠道 AI 编程网关贡献了正式需求库 93.7% 的真实请求（约 98 万条），天然贴近真实用户口吻与任务分布；面对原始日志中的系统噪音、多轮上下文缺失与高频同质题扎堆，回捞路线聚焦<strong>自包含性清洗</strong>与<strong>长度自适应去重</strong>两大核心关卡。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">清洗（核心是“自包含性”）：剥壳回填、意图门控与最小剥离</div>
+                  </div>
+                  <p class="feature-desc">
+                    仅抽取会话首轮真实请求，剥除产品自动注入的 6 类提示词外壳，并将上游隐私脱敏留下的 <code>&lt;NAME&gt;</code>、<code>&lt;ADDRESS&gt;</code> 掩码结合上下文回填为自然实体；随后以大模型零温度一次性判定 9 项属性，剔除纯问答与后端调试，严苛执行<strong>自包含判定</strong>——直接拦截“继续改上一个项目”、贴报错续调及强依赖本地私有文件的残缺请求；对目标清晰但仅带少量外部引用痕迹的边界样本，仅精确剥离不可达依赖而不虚构扩写长文档。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">去重（抑制高频同质题）：近似哈希初筛 + 长度自适应语义聚类</div>
+                  </div>
+                  <p class="feature-desc">
+                    真实请求中 44.5% 短于 50 字，逐字重复少但“贪吃蛇、记账本、企业展示页”等经典题语义高度扎堆；先经文本归一化 Hash 与 SimHash 快速去噪，再构建向量近邻图并以并查集聚类执行<strong>长度自适应余弦阈值去重（&lt;50 字 0.95 / 50–200 字 0.96 / ≥200 字 0.97）</strong>，每簇择优仅留一条（累计压缩 7.4% 语义簇冗余），既抑制高频题刷屏，又避免固定阈值将不同品类长需求误聚为一簇。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 2 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 2 · 路线一（线上日志回捞）：自包含清洗与长度自适应语义去重流水线</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 278" aria-label="线上日志回捞自包含清洗与长度自适应语义去重流水线图">
+                    <defs>
+                      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr2b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left: Raw Logs (Outer Neutral) -->
+                    <rect x="12" y="16" width="196" height="246" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="110" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">原始线上请求日志</text>
+
+                    <rect x="26" y="58" width="168" height="86" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="110" y="82" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">低代码建站产品日志</text>
+                    <text x="110" y="102" text-anchor="middle" font-size="11.5" fill="#5c6470">218.8 万条自然语言请求</text>
+                    <text x="110" y="122" text-anchor="middle" font-size="11" fill="#8b929e">44.5% 短于 50 字 · 含脱敏掩码</text>
+
+                    <rect x="26" y="160" width="168" height="86" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="110" y="184" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">多渠道 AI 编程网关</text>
+                    <text x="110" y="204" text-anchor="middle" font-size="11.5" fill="#5c6470">3,361 万条多轮请求快照</text>
+                    <text x="110" y="224" text-anchor="middle" font-size="11" fill="#8b929e">混杂大量后端调试与续改会话</text>
+
+                    <!-- Center: Core Cleaning & Dedup Engine (Uniformly Blue) -->
+                    <rect x="242" y="16" width="396" height="246" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="440" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">线上日志自包含清洗与自适应去重引擎</text>
+
+                    <rect x="260" y="58" width="360" height="56" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="79" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">① 预处理清洗 · 剥除系统模板壳 · 脱敏掩码自然回填</text>
+                    <text x="440" y="99" text-anchor="middle" font-size="11.4" fill="#272b33">剔除本地文件强依赖与乱码 · 剥离 6 类提示词外壳并还原实体</text>
+
+                    <rect x="260" y="126" width="360" height="60" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="147" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">② 自包含性核心门控 · 零温度 9 字段精标与受控最小改写</text>
+                    <text x="440" y="166" text-anchor="middle" font-size="11.4" fill="#272b33">严格拦截“继续改上一页”等上下文残缺续改 · 仅保留从零可建需求</text>
+
+                    <rect x="260" y="198" width="360" height="50" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="218" text-anchor="middle" font-size="12.4" font-weight="580" fill="#2563eb">③ 多级去重关卡 · Hash 初筛 + 长度自适应阈值语义聚类</text>
+                    <text x="440" y="236" text-anchor="middle" font-size="11.3" fill="#272b33">阈值随长度在 0.95~0.97 动态收紧 · 剔除 7.4% 高频经典题冗余</text>
+
+                    <!-- Right: Clean Stratified Output (Outer Neutral) -->
+                    <rect x="672" y="16" width="196" height="246" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="770" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">自包含真实需求库</text>
+
+                    <rect x="686" y="58" width="168" height="96" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="770" y="83" text-anchor="middle" font-size="12.5" font-weight="580" fill="#111318">约 98.0 万条入库</text>
+                    <text x="770" y="104" text-anchor="middle" font-size="11.5" fill="#5c6470">建站产品提纯 97.4 万条</text>
+                    <text x="770" y="122" text-anchor="middle" font-size="11.5" fill="#5c6470">编程网关精选 0.6 万条</text>
+                    <text x="770" y="140" text-anchor="middle" font-size="11" fill="#8b929e">占正式需求库 93.7%</text>
+
+                    <rect x="686" y="168" width="168" height="78" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="770" y="191" text-anchor="middle" font-size="12" font-weight="570" fill="#111318">特征与下游定位</text>
+                    <text x="770" y="211" text-anchor="middle" font-size="11.3" fill="#5c6470">保真实口吻与任务分布</text>
+                    <text x="770" y="229" text-anchor="middle" font-size="11" fill="#8b929e">属开放多解、无视觉参考真值</text>
+
+                    <!-- Arrows -->
+                    <line x1="208" y1="139" x2="240" y2="139" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr2b)"/>
+                    <line x1="638" y1="139" x2="670" y2="139" stroke="#8b929e" stroke-width="1.4" marker-end="url(#arr2)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               3. 路线二：真实产物逆向
+               =============================================================== -->
+          <section id="artifact-reverse">
+            <div class="prose">
+              <h2>路线二 · 真实产物逆向：结构化描述方法论、分级改写与参考复刻</h2>
+              <p class="section-intro">
+                单靠简短模糊的线上请求，难以教会模型严谨的视觉设计系统、长程状态机与复杂动效时序。真实产物逆向路线从 75.2 万候选网页与 39 万款多平台游戏中严选头部高价值产物，衍生出<strong>“先打结构化描述再分级改写为 <code>L1 / L2 / L3</code> 文本需求”</strong>与<strong>“直接以图片和视频作为多模态参考输入要求复刻”</strong>两条技术路径。
+              </p>
+            </div>
+
+            <div class="wide">
+              <!-- ==================== 第一组（文字 → 图 3A）：如何打结构化描述 ==================== -->
+              <div class="subblock-head">
+                <div class="subblock-title">第一部分 · 如何为真实网页与游戏打上高保真“结构化描述”</div>
+              </div>
+
+              <div class="feature-grid cols-3">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">整页视觉骨架提取（常规好站）</div>
+                  </div>
+                  <p class="feature-desc">
+                    75.2 万候选网址经换皮克隆清理（保留 35.5 万唯一站）与文本+视觉双门极化评审后，约 83% 普通企业站直接淘汰；对 <strong>14% 具备视觉亮点但运行时交互较简单</strong>的网站，自动采集浏览器渲染截图，由多模态模型结构化抽取<strong>导航层级、首屏构图、分区版式、色彩字阶与响应式规则</strong>作为中间表示（已支撑 3.6 万+ 条需求）。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">源码 + 真实浏览器双向取证（顶尖站）</div>
+                  </div>
+                  <p class="feature-desc">
+                    对仅占 <strong>3% 的复杂动效与 Canvas/3D 顶尖站点</strong>，看单张静态图会丢失大量运行时规则；由 Agent 在沙箱内同时解析公开 HTML/CSS/JS（提取精确 Token、路由与着色器参数）并操控真实 Chrome 遍历桌面/平板/手机三视口（实测悬停、滚屏视差与交互状态），<strong>源码猜想与浏览器现象循环对撞写入磁盘双证据本</strong>，并剥离出 102.6 万件真实媒体素材。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">03</span>
+                    <div class="feature-title">图文联合“五要素”解构（头部游戏）</div>
+                  </div>
+                  <p class="feature-desc">
+                    汇集 22.8 万款 PC/主机商店游戏（按平台热度百分位截取爆款头部，94% 位于爆款档）与 16.5 万款网页小游戏；多模态模型联合读取玩法按键说明与多张实机画面，对齐纯前端渲染栈（Canvas / Phaser / Three.js），结构化反推出<strong>视觉风格与相机、核心玩法循环、操作输入反馈、HUD 界面、胜负与数值进程</strong>五要素（累计产出 7.6 万条、落库 5.9 万条）。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 3A：直接对应上方 01 / 02 / 03 三套结构化描述提取打法 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 3A · 真实网页与游戏结构化描述提取：极化选源与三套提取打法原理图</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 264" aria-label="真实网页与游戏结构化描述提取原理图">
+                    <defs>
+                      <marker id="arr3a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left: Polarized Filtering & Asset Selection (Neutral) -->
+                    <rect x="12" y="14" width="204" height="236" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="114" y="39" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">候选资产与极化选源</text>
+
+                    <rect x="24" y="54" width="180" height="84" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="114" y="76" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">75.2 万候选网页池</text>
+                    <text x="114" y="96" text-anchor="middle" font-size="11" fill="#5c6470">换皮清理保留 35.5 万唯一站</text>
+                    <text x="114" y="114" text-anchor="middle" font-size="11" fill="#5c6470">文本 + 视觉门淘汰 83% 平庸站</text>
+
+                    <rect x="24" y="152" width="180" height="84" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="114" y="174" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">39 万款多平台游戏池</text>
+                    <text x="114" y="194" text-anchor="middle" font-size="11" fill="#5c6470">22.8 万商店取热度爆款头部</text>
+                    <text x="114" y="212" text-anchor="middle" font-size="11" fill="#5c6470">融合 16.5 万轻量网页小游戏</text>
+
+                    <!-- Center: 3 Structured Description Extraction Methods (Uniform Soft Blue) -->
+                    <rect x="250" y="14" width="380" height="236" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="440" y="39" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">按产物复杂度匹配的三套结构化描述提取引擎</text>
+
+                    <rect x="266" y="52" width="348" height="54" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="73" text-anchor="middle" font-size="12" font-weight="580" fill="#2563eb">01 · 整页视觉骨架提取（14% 常规好站）</text>
+                    <text x="440" y="92" text-anchor="middle" font-size="11.1" fill="#272b33">浏览器渲染截图 → 抽取导航、首屏、分区版式与色彩字阶</text>
+
+                    <rect x="266" y="116" width="348" height="58" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="138" text-anchor="middle" font-size="12" font-weight="580" fill="#2563eb">02 · 源码 + 真实浏览器双向取证（3% 顶尖复杂站）</text>
+                    <text x="440" y="158" text-anchor="middle" font-size="11.1" fill="#272b33">HTML/CSS/JS 参数 ↔ 三视口交互实测循环对撞写入双证据本</text>
+
+                    <rect x="266" y="184" width="348" height="54" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="205" text-anchor="middle" font-size="12" font-weight="580" fill="#2563eb">03 · 图文联合“五要素”机制解构（头部热门游戏）</text>
+                    <text x="440" y="224" text-anchor="middle" font-size="11.1" fill="#272b33">玩法说明 + 实机截图 → 反推相机风格/核心循环/输入/HUD/胜负</text>
+
+                    <!-- Right: Structured Intermediate Representation & Media Assets (Neutral) -->
+                    <rect x="664" y="14" width="204" height="236" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="766" y="39" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">结构化描述与资产沉淀</text>
+
+                    <rect x="676" y="54" width="180" height="84" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="766" y="76" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">去痕迹结构化描述底座</text>
+                    <text x="766" y="96" text-anchor="middle" font-size="11" fill="#5c6470">抹除原站域名与取证探索过程</text>
+                    <text x="766" y="114" text-anchor="middle" font-size="11" fill="#5c6470">完整保留版式、动效与状态规则</text>
+
+                    <rect x="676" y="152" width="180" height="84" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="766" y="174" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">真媒体素材与视觉锚点</text>
+                    <text x="766" y="194" text-anchor="middle" font-size="11" fill="#5c6470">剥离沉淀 102.6 万件独立媒体</text>
+                    <text x="766" y="212" text-anchor="middle" font-size="11" fill="#5c6470">留存原产物截图/录屏供验质</text>
+
+                    <!-- Clean Horizontal Connectors -->
+                    <line x1="216" y1="96" x2="248" y2="96" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3a)"/>
+                    <line x1="216" y1="194" x2="248" y2="194" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3a)"/>
+                    <line x1="630" y1="96" x2="662" y2="96" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3a)"/>
+                    <line x1="630" y1="194" x2="662" y2="194" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3a)"/>
+                  </svg>
+                </div>
+              </figure>
+
+              <!-- ==================== 第二组（文字 → 图 3B）：两条逆向合成子路线 ==================== -->
+              <div class="subblock-head">
+                <div class="subblock-title">第二部分 · 两条逆向合成子路线：L1~L3 分级文本改写与多模态参考直输复刻</div>
+              </div>
+
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">A</span>
+                    <div class="feature-title">结构化描述 → L1 / L2 / L3 分级文本需求改写 <span class="status-pill">已落地</span></div>
+                  </div>
+                  <p class="feature-desc">
+                    以结构化描述为底座，按信息颗粒度由简到详生成三级纯文本需求：<strong><code>L1</code> 简短意图级</strong>浓缩为一两句话的用户日常口语核心诉求；<strong><code>L2</code> 结构化功能级</strong>保留核心模块与交互循环，或按“75% 行业人设驱动 + 25% 自由发挥”做受启发但不复制的跨场景迁移再创作；<strong><code>L3</code> 施工规格书级</strong>抹除原站域名与取证过程，完整保留精确尺寸字阶、动效时序与状态机规则并提供素材，达到“不看原产物也能照单还原”的详尽度。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">B</span>
+                    <div class="feature-title">原产物图片与视频直接作为多模态参考输入 → 复刻 <span class="status-pill plan">下一步重点</span></div>
+                  </div>
+                  <p class="feature-desc">
+                    跳过“视觉与动态交互转译为长篇文字”过程中的信息损耗，直接将原网页或原游戏的<strong>多视口高清截图、实机交互录屏视频</strong>作为多模态参考输入，要求模型复刻参考画面的视觉布局、材质光影与动态交互行为。由于<strong>输入本身即为唯一确定的视觉与交互真值锚点</strong>，可直接通过对比模型产物与参考输入的视觉与动态差距，自动化验证产物质量。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 3B：直接对应上方子路线 A 与子路线 B -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 3B · 两条逆向合成子路线对比：L1~L3 纯文本改写（子路线 A）与多模态参考直输复刻（子路线 B）</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 256" aria-label="两条逆向合成子路线对比原理图">
+                    <defs>
+                      <marker id="arr3b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left: Two Forms of Reverse Inputs (Neutral) -->
+                    <rect x="12" y="14" width="192" height="228" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="108" y="38" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">逆向输入形态</text>
+
+                    <rect x="24" y="52" width="168" height="80" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="108" y="75" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">高保真结构化描述</text>
+                    <text x="108" y="95" text-anchor="middle" font-size="10.9" fill="#5c6470">图 3A 三套打法提取文本底座</text>
+                    <text x="108" y="113" text-anchor="middle" font-size="10.9" fill="#5c6470">配套独立真媒体素材池</text>
+
+                    <rect x="24" y="146" width="168" height="80" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="108" y="169" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">原产物图片与视频</text>
+                    <text x="108" y="189" text-anchor="middle" font-size="10.9" fill="#5c6470">多视口高清渲染截图</text>
+                    <text x="108" y="207" text-anchor="middle" font-size="10.9" fill="#5c6470">动态交互与实机录屏视频</text>
+
+                    <!-- Center: Sub-route A vs Sub-route B (Soft Blue Core) -->
+                    <rect x="236" y="14" width="408" height="228" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="440" y="38" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">两条逆向合成子路线</text>
+
+                    <rect x="252" y="52" width="376" height="80" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="74" text-anchor="middle" font-size="12.1" font-weight="580" fill="#2563eb">子路线 A [已落地] · 分级改写为 L1 / L2 / L3 纯文本需求</text>
+                    <text x="440" y="95" text-anchor="middle" font-size="11.1" fill="#272b33">L1 简短口语意图 · L2 结构化功能需求与人设驱动再创作变体</text>
+                    <text x="440" y="114" text-anchor="middle" font-size="11.1" fill="#272b33">L3 施工级详细规格书（像素与机制级正向还原 + 提供素材）</text>
+
+                    <rect x="252" y="146" width="376" height="80" rx="8" fill="#eff4ff" stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="5 3"/>
+                    <text x="440" y="168" text-anchor="middle" font-size="12.1" font-weight="580" fill="#2563eb">子路线 B [下一步重点] · 多模态参考直输要求端到端复刻</text>
+                    <text x="440" y="189" text-anchor="middle" font-size="11.1" fill="#272b33">跳过“视觉转文字”信息损耗，直接将原产物截图与视频作为参考输入</text>
+                    <text x="440" y="208" text-anchor="middle" font-size="11.1" fill="#272b33">要求模型复刻版式光影与交互时序 · 输入本身即唯一验证参考真值</text>
+
+                    <!-- Right: Resulting Task Pools & Verifiability (Neutral) -->
+                    <rect x="676" y="14" width="192" height="228" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="772" y="38" text-anchor="middle" font-size="12.6" font-weight="580" fill="#111318">产出题库与可验证性</text>
+
+                    <rect x="688" y="52" width="168" height="80" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="772" y="75" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">纯文本逆向题库</text>
+                    <text x="772" y="95" text-anchor="middle" font-size="10.9" fill="#5c6470">网页 6.6 万 · 游戏 5.9 万</text>
+                    <text x="772" y="113" text-anchor="middle" font-size="10.9" fill="#5c6470">L3 可参考验质 · L1/L2 多解</text>
+
+                    <rect x="688" y="146" width="168" height="80" rx="7" fill="#ffffff" stroke="#d5d9e0" stroke-dasharray="4 2.5"/>
+                    <text x="772" y="169" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">多模态参考复刻题库</text>
+                    <text x="772" y="189" text-anchor="middle" font-size="10.9" fill="#5c6470">输入即唯一视觉参考真值</text>
+                    <text x="772" y="207" text-anchor="middle" font-size="10.9" fill="#5c6470">直连视觉差距对比 RS / RL</text>
+
+                    <!-- Clean Parallel Horizontal Connectors -->
+                    <line x1="204" y1="92" x2="234" y2="92" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3b)"/>
+                    <line x1="204" y1="186" x2="234" y2="186" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="4 2.5" marker-end="url(#arr3b)"/>
+                    <line x1="644" y1="92" x2="674" y2="92" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr3b)"/>
+                    <line x1="644" y1="186" x2="674" y2="186" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="4 2.5" marker-end="url(#arr3b)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               4. 不足与未来计划
+               =============================================================== -->
+          <section id="future-plan">
+            <div class="prose">
+              <h2>不足与未来计划：打通视觉参考验证、Rejection Sampling 与 RL</h2>
+              <p class="section-intro">
+                Query 的构造方式直接决定了模型产物能否低成本、高置信度地自动化验证，是衔接下游 Rejection Sampling 与 RL 的关键。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">当前不足</div>
+                  </div>
+                  <p class="feature-desc">
+                    真实产物逆向目前仅落地了纯文本改写（子路线 A），尚未建设直接以图片和视频作为参考输入的复刻路线（子路线 B）；同时，线上回捞与逆向 <code>L1 / L2</code> 需求由于解法多样、无唯一参考真值，现有评测难以精准自动化衡量产物质量。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">未来计划</div>
+                  </div>
+                  <p class="feature-desc">
+                    优先建设子路线 B 多模态参考复刻题库，并联同绑定了原产物截图与录屏的存量 <code>L3</code> 详尽规格题，通过对比产物与参考输入的差距率先打通 Rejection Sampling 与视觉 RL；针对开放多解的 <code>L1 / L2</code> 与线上需求，专项设计无参考自动化评价方案。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 4（置于表 1 之前） -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 4 · Query 合成形态与产物质量验证、Rejection Sampling 及 RL 的闭环映射原理图</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 284" aria-label="Query 合成形态与产物质量验证、Rejection Sampling 及 RL 闭环映射原理图">
+                    <defs>
+                      <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr4b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left Column: 4 Task Slices Grouped by Verifiability (Outer Neutral) -->
+                    <rect x="12" y="14" width="244" height="256" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="134" y="38" text-anchor="middle" font-size="12.8" font-weight="580" fill="#111318">不同合成形态的任务切面</text>
+
+                    <rect x="24" y="52" width="220" height="46" rx="7" fill="#ffffff" stroke="#d5d9e0" stroke-dasharray="4 2.5"/>
+                    <text x="134" y="71" text-anchor="middle" font-size="11.7" font-weight="570" fill="#111318">逆向 · 子路线 B（图/视频复刻）</text>
+                    <text x="134" y="88" text-anchor="middle" font-size="10.8" fill="#5c6470">待重点建设 · 输入即参考截图与视频</text>
+
+                    <rect x="24" y="106" width="220" height="46" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="134" y="125" text-anchor="middle" font-size="11.7" font-weight="570" fill="#111318">逆向 · 子路线 A（L3 详尽规格）</text>
+                    <text x="134" y="142" text-anchor="middle" font-size="10.8" fill="#5c6470">已落地 · 绑定原站/原游截图与录屏</text>
+
+                    <rect x="24" y="162" width="220" height="46" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="134" y="181" text-anchor="middle" font-size="11.7" font-weight="570" fill="#111318">逆向 · 子路线 A（L1 / L2 需求）</text>
+                    <text x="134" y="198" text-anchor="middle" font-size="10.8" fill="#5c6470">已落地 · 简短意图与再创作（多解）</text>
+
+                    <rect x="24" y="216" width="220" height="42" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="134" y="234" text-anchor="middle" font-size="11.7" font-weight="570" fill="#111318">线上日志回捞 · 开放式需求</text>
+                    <text x="134" y="250" text-anchor="middle" font-size="10.8" fill="#5c6470">已落地（约 98 万条）· 无参考真值</text>
+
+                    <!-- Center Column: Verification & Reward Engine (Uniformly Blue Core) -->
+                    <rect x="290" y="14" width="332" height="256" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="456" y="38" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">分层产物质量自动化验证与奖励引擎</text>
+
+                    <rect x="308" y="52" width="296" height="100" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="456" y="75" text-anchor="middle" font-size="12.3" font-weight="580" fill="#2563eb">① 有参考锚点 · 视觉与动态差距对比验证</text>
+                    <text x="456" y="96" text-anchor="middle" font-size="11.2" fill="#272b33">自动渲染模型产物的多视口截图与交互录屏</text>
+                    <text x="456" y="114" text-anchor="middle" font-size="11.2" fill="#272b33">直接对比与原产物参考输入的版式及动态差距</text>
+                    <text x="456" y="135" text-anchor="middle" font-size="10.7" fill="#5c6470">参考真值明确 · 评价偏差小 · 易于规模化自动判分</text>
+
+                    <rect x="308" y="162" width="296" height="96" rx="8" fill="#eff4ff" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="5 3"/>
+                    <text x="456" y="185" text-anchor="middle" font-size="12.3" font-weight="580" fill="#2563eb">② 开放多解任务 · 无参考自动化评价 [专项攻关]</text>
+                    <text x="456" y="206" text-anchor="middle" font-size="11.2" fill="#272b33">合法实现高度多样，无法用单一参考画面度量好坏</text>
+                    <text x="456" y="224" text-anchor="middle" font-size="11.2" fill="#272b33">需融合运行时交互探针、需求遵循与审美综合评估</text>
+                    <text x="456" y="244" text-anchor="middle" font-size="10.7" fill="#5c6470">独立自动化评价专项推进中 · 预留统一打分接入接口</text>
+
+                    <!-- Right Column: Post-Training Applications (Outer Neutral) -->
+                    <rect x="656" y="14" width="212" height="256" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="762" y="38" text-anchor="middle" font-size="12.8" font-weight="580" fill="#111318">后训练闭环应用出口</text>
+
+                    <rect x="670" y="52" width="184" height="100" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="762" y="76" text-anchor="middle" font-size="12.1" font-weight="580" fill="#111318">率先打通 RS 与视觉 RL</text>
+                    <text x="762" y="98" text-anchor="middle" font-size="11.2" fill="#5c6470">高置信度轨迹拒绝采样</text>
+                    <text x="762" y="116" text-anchor="middle" font-size="11.2" fill="#5c6470">视觉保真度奖励驱动 RL</text>
+                    <text x="762" y="137" text-anchor="middle" font-size="10.7" fill="#8b929e">近期最高优增量闭环方向</text>
+
+                    <rect x="670" y="162" width="184" height="96" rx="8" fill="#ffffff" stroke="#d5d9e0" stroke-dasharray="4 2.5"/>
+                    <text x="762" y="185" text-anchor="middle" font-size="12.1" font-weight="580" fill="#111318">全量开放题库闭环提质</text>
+                    <text x="762" y="207" text-anchor="middle" font-size="11.2" fill="#5c6470">待无参考评价方案接入后</text>
+                    <text x="762" y="225" text-anchor="middle" font-size="11.2" fill="#5c6470">拓展至百万级开放题 RS / RL</text>
+                    <text x="762" y="244" text-anchor="middle" font-size="10.7" fill="#8b929e">兼顾开放创造力与交付下限</text>
+
+                    <!-- Connectors -->
+                    <line x1="256" y1="75" x2="306" y2="75" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="4 2.5" marker-end="url(#arr4b)"/>
+                    <line x1="256" y1="129" x2="306" y2="129" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                    <line x1="256" y1="185" x2="306" y2="185" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 2.5" marker-end="url(#arr4)"/>
+                    <line x1="256" y1="237" x2="306" y2="237" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 2.5" marker-end="url(#arr4)"/>
+
+                    <line x1="604" y1="102" x2="668" y2="102" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                    <line x1="604" y1="210" x2="668" y2="210" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 2.5" marker-end="url(#arr4)"/>
+                  </svg>
+                </div>
+              </figure>
+
+              <!-- 任务可验证性与后训练应用矩阵表（置于图 4 之后） -->
+              <div class="matrix-card">
+                <div class="matrix-head">表 1 · 不同 Query 合成路线的可验证性分层与 Rejection Sampling / RL 演进矩阵</div>
+                <div class="matrix-scroll">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th>任务来源与形态</th>
+                        <th>建设状态</th>
+                        <th>原产物视觉参考锚点</th>
+                        <th>产物质量验证方式</th>
+                        <th>Rejection Sampling 与 RL 定位</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="row-highlight">
+                        <td><strong>逆向 · 子路线 B</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">图片/视频作为参考输入要求复刻</span></td>
+                        <td><span class="status-pill plan" style="margin-left:0;">待重点建设</span></td>
+                        <td><strong>天然具备</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">输入本身即参考截图与交互视频</span></td>
+                        <td>对比模型产物截图/视频与参考输入的视觉与动态差距</td>
+                        <td><strong>最高优路径</strong>：判分确定性最高，直接支撑轨迹 RS 与视觉 RL</td>
+                      </tr>
+                      <tr class="row-highlight">
+                        <td><strong>逆向 · 子路线 A（<code>L3</code> 详尽级）</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">高保真施工规格书 + 提供素材</span></td>
+                        <td><span class="status-pill" style="margin-left:0;">已落地</span></td>
+                        <td><strong>具备关联锚点</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">绑定采集时的原站/原游截图与录屏</span></td>
+                        <td>直接拿原产物的截图或录屏作为参考真值对比复原质量</td>
+                        <td><strong>存量可直接复用</strong>：与子路线 B 共用视觉对比验证器做 RS / RL</td>
+                      </tr>
+                      <tr>
+                        <td><strong>逆向 · 子路线 A（<code>L1 / L2</code> 级）</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">简短意图、中等需求与再创作变体</span></td>
+                        <td><span class="status-pill" style="margin-left:0;">已落地</span></td>
+                        <td>无唯一真值<br><span style="font-size:12.5px;color:var(--ink-secondary);">已抽象压缩或跨场景改写，解法发散</span></td>
+                        <td>难以靠参考比对，需专项设计无参考自动化评价方案</td>
+                        <td>保障泛化多样性；待通用自动评价体系成熟后闭环筛选</td>
+                      </tr>
+                      <tr>
+                        <td><strong>线上日志回捞需求</strong><br><span style="font-size:12.5px;color:var(--ink-secondary);">约 98 万条真实用户自包含指令</span></td>
+                        <td><span class="status-pill" style="margin-left:0;">已落地</span></td>
+                        <td>无参考真值<br><span style="font-size:12.5px;color:var(--ink-secondary);">天然开放口语诉求，合法实现多样</span></td>
+                        <td>与 <code>L1 / L2</code> 同属多解开放题，共用通用自动化评价方案</td>
+                        <td>保百万级真实分布底座；依托后续自动评价体系提纯轨迹</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               5. 训练产物样例（按内容标签）
+               =============================================================== -->
+          <section id="showcase">
+            <div class="prose">
+              <h2>训练产物样例（按内容标签）</h2>
+              <p class="section-intro">
+                使用上述合成体系产出的自包含 Query 驱动编程 Agent 多轮工具调用、在隔离沙箱中真实构建并验证通过的训练数据产物；切换内容标签分类浏览，点击任意样例可播放完整交互录屏。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="tabs-bar" id="sampleTabs" role="tablist" aria-label="按内容标签切换训练产物样例">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="g0">网站与应用<span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="g1">游戏<span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="g2">3D 设计<span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="g4">知识可视化<span class="tab-count">12</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="g5">数据可视化<span class="tab-count">12</span></button>
+              </div>
+
+              <div id="samplePanes">
+
+                <div class="tab-pane active" data-pane="g0" role="tabpanel">
+                  <div class="tab-pane-note">企业品牌官网、多页交互产品站、数字作品集与创意互动长文</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8256475.mp4"
+                    data-poster="media/g_8256475.jpg"
+                    data-title="GENDA娱乐集团官网"
+                    data-cat="网站与应用"
+                    data-desc="深蓝金色日系企业官网；插画与数据看板产品页"
+                    data-tag="React / Vite / React Router · 851 次工具调用"
+                    aria-label="播放 GENDA娱乐集团官网 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8256475.jpg" alt="GENDA娱乐集团官网" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">GENDA娱乐集团官网</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">深蓝金色日系企业官网；插画与数据看板产品页</p>
+                      <div class="sample-meta mono">React / Vite / React Router · 851 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8271070.mp4"
+                    data-poster="media/g_8271070.jpg"
+                    data-title="Facet协作设计画布官网"
+                    data-cat="网站与应用产品 / 创作与开发工具"
+                    data-desc="设计画布产品界面展示；口碑轮播与功能卡片"
+                    data-tag="React / Vite / Node.js · 554 次工具调用"
+                    aria-label="播放 Facet协作设计画布官网 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8271070.jpg" alt="Facet协作设计画布官网" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Facet协作设计画布官网</h3>
+                        <span class="sample-cat">网站与应用产品 / 创作与开发工具</span>
+                      </div>
+                      <p class="sample-desc">设计画布产品界面展示；口碑轮播与功能卡片</p>
+                      <div class="sample-meta mono">React / Vite / Node.js · 554 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8291932.mp4"
+                    data-poster="media/g_8291932.jpg"
+                    data-title="Form Studio"
+                    data-cat="网站与应用"
+                    data-desc="粗细斜体混排标题；错落网格作品陈列；黑底获奖荣誉章节"
+                    data-tag="React / Vite / React Router / Express · 519 次工具调用"
+                    aria-label="播放 Form Studio 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8291932.jpg" alt="Form Studio" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Form Studio</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">粗细斜体混排标题；错落网格作品陈列；黑底获奖荣誉章节</p>
+                      <div class="sample-meta mono">React / Vite / React Router / Express · 519 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8295629.mp4"
+                    data-poster="media/g_8295629.jpg"
+                    data-title="ZOOM 钢笔品牌站"
+                    data-cat="网站与应用"
+                    data-desc="六章整屏滚动叙事；冷调静物与钢笔特写"
+                    data-tag="712 次工具调用"
+                    aria-label="播放 ZOOM 钢笔品牌站 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8295629.jpg" alt="ZOOM 钢笔品牌站" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">ZOOM 钢笔品牌站</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">六章整屏滚动叙事；冷调静物与钢笔特写</p>
+                      <div class="sample-meta mono">712 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8305161.mp4"
+                    data-poster="media/g_8305161.jpg"
+                    data-title="Trait字体铸造厂"
+                    data-cat="网站与应用"
+                    data-desc="3D充气字母首屏；在线试字实时预览"
+                    data-tag="React / Vite / Express · 695 次工具调用"
+                    aria-label="播放 Trait字体铸造厂 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8305161.jpg" alt="Trait字体铸造厂" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Trait字体铸造厂</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">3D充气字母首屏；在线试字实时预览</p>
+                      <div class="sample-meta mono">React / Vite / Express · 695 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8328510.mp4"
+                    data-poster="media/g_8328510.jpg"
+                    data-title="My World 60秒漫步"
+                    data-cat="网站与应用"
+                    data-desc="手绘小人横向漫步；昼到黄昏渐变场景；四个小作品陈列馆"
+                    data-tag="HTML / CSS / JavaScript / Node.js · 616 次工具调用"
+                    aria-label="播放 My World 60秒漫步 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8328510.jpg" alt="My World 60秒漫步" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">My World 60秒漫步</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">手绘小人横向漫步；昼到黄昏渐变场景；四个小作品陈列馆</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript / Node.js · 616 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8363332.mp4"
+                    data-poster="media/g_8363332.jpg"
+                    data-title="DOWSER 身份识别站"
+                    data-cat="网站与应用"
+                    data-desc="ASCII人像与等宽排版；实时数据表与多页导航；计价滑块实时变价"
+                    data-tag="808 次工具调用"
+                    aria-label="播放 DOWSER 身份识别站 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8363332.jpg" alt="DOWSER 身份识别站" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">DOWSER 身份识别站</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">ASCII人像与等宽排版；实时数据表与多页导航；计价滑块实时变价</p>
+                      <div class="sample-meta mono">808 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8387008.mp4"
+                    data-poster="media/g_8387008.jpg"
+                    data-title="指尖交互互动长文"
+                    data-cat="网站与应用"
+                    data-desc="像素标题与暖色编辑排版；38个可操作交互演示；一键切换深色主题"
+                    data-tag="640 次工具调用"
+                    aria-label="播放 指尖交互互动长文 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8387008.jpg" alt="指尖交互互动长文" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">指尖交互互动长文</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">像素标题与暖色编辑排版；38个可操作交互演示；一键切换深色主题</p>
+                      <div class="sample-meta mono">640 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8536494.mp4"
+                    data-poster="media/g_8536494.jpg"
+                    data-title="Andermatt 阿尔卑斯"
+                    data-cat="网站与应用"
+                    data-desc="雪山全屏影像首屏；滑雪与建筑摄影；深色作品集章节"
+                    data-tag="React / Vite / React Router / Lottie · 1009 次工具调用"
+                    aria-label="播放 Andermatt 阿尔卑斯 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8536494.jpg" alt="Andermatt 阿尔卑斯" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Andermatt 阿尔卑斯</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">雪山全屏影像首屏；滑雪与建筑摄影；深色作品集章节</p>
+                      <div class="sample-meta mono">React / Vite / React Router / Lottie · 1009 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8604121.mp4"
+                    data-poster="media/g_8604121.jpg"
+                    data-title="Karol Ortiz作品集"
+                    data-cat="网站与应用"
+                    data-desc="手绘描边姓名首屏；Connect案例深度叙事"
+                    data-tag="HTML / CSS / JavaScript / Node.js · 673 次工具调用"
+                    aria-label="播放 Karol Ortiz作品集 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8604121.jpg" alt="Karol Ortiz作品集" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Karol Ortiz作品集</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">手绘描边姓名首屏；Connect案例深度叙事</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript / Node.js · 673 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8733700.mp4"
+                    data-poster="media/g_8733700.jpg"
+                    data-title="Embi广告技术官网"
+                    data-cat="网站与应用"
+                    data-desc="红黑3D玻璃主视觉；Dominus模块折叠面板"
+                    data-tag="HTML / CSS / JavaScript / Node.js · 514 次工具调用"
+                    aria-label="播放 Embi广告技术官网 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8733700.jpg" alt="Embi广告技术官网" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Embi广告技术官网</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">红黑3D玻璃主视觉；Dominus模块折叠面板</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript / Node.js · 514 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8736706.mp4"
+                    data-poster="media/g_8736706.jpg"
+                    data-title="PLAYSPACE 公共球场"
+                    data-cat="网站与应用"
+                    data-desc="超大粗体字排版与手绘插画；九合一球场多页介绍；案例页大标题与实景大图"
+                    data-tag="React / Vite / Three.js · 919 次工具调用"
+                    aria-label="播放 PLAYSPACE 公共球场 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8736706.jpg" alt="PLAYSPACE 公共球场" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">PLAYSPACE 公共球场</h3>
+                        <span class="sample-cat">网站与应用</span>
+                      </div>
+                      <p class="sample-desc">超大粗体字排版与手绘插画；九合一球场多页介绍；案例页大标题与实景大图</p>
+                      <div class="sample-meta mono">React / Vite / Three.js · 919 次工具调用</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+
+                <div class="tab-pane" data-pane="g1" role="tabpanel">
+                  <div class="tab-pane-note">基于 Canvas 2D、Three.js 与 WebAudio 构建的可交互网页游戏</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8986969.mp4"
+                    data-poster="media/g_8986969.jpg"
+                    data-title="霓虹山脊赛车"
+                    data-cat="体育驾驶游戏 / 赛车驾驶"
+                    data-desc="落日霓虹复古赛道；氮气冲刺从P8升至P1"
+                    data-tag="HTML / Canvas / JavaScript · 272 次工具调用"
+                    aria-label="播放 霓虹山脊赛车 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8986969.jpg" alt="霓虹山脊赛车" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">霓虹山脊赛车</h3>
+                        <span class="sample-cat">体育驾驶游戏 / 赛车驾驶</span>
+                      </div>
+                      <p class="sample-desc">落日霓虹复古赛道；氮气冲刺从P8升至P1</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 272 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8884429.mp4"
+                    data-poster="media/g_8884429.jpg"
+                    data-title="霓虹夜行漂移"
+                    data-cat="体育驾驶游戏 / 赛车驾驶"
+                    data-desc="长按漂移叠加连击倍率；松开释放氮气冲刺"
+                    data-tag="HTML / Canvas / JavaScript · 185 次工具调用"
+                    aria-label="播放 霓虹夜行漂移 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8884429.jpg" alt="霓虹夜行漂移" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">霓虹夜行漂移</h3>
+                        <span class="sample-cat">体育驾驶游戏 / 赛车驾驶</span>
+                      </div>
+                      <p class="sample-desc">长按漂移叠加连击倍率；松开释放氮气冲刺</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 185 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8932180.mp4"
+                    data-poster="media/g_8932180.jpg"
+                    data-title="角斗士 · 竞技场"
+                    data-cat="动作游戏 / 近战格斗"
+                    data-desc="罗马斗兽场近战对决；完美招架与连击反馈"
+                    data-tag="HTML / Canvas / JavaScript · 275 次工具调用"
+                    aria-label="播放 角斗士 · 竞技场 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8932180.jpg" alt="角斗士 · 竞技场" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">角斗士 · 竞技场</h3>
+                        <span class="sample-cat">动作游戏 / 近战格斗</span>
+                      </div>
+                      <p class="sample-desc">罗马斗兽场近战对决；完美招架与连击反馈</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 275 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8924279.mp4"
+                    data-poster="media/g_8924279.jpg"
+                    data-title="活影 · 月下格斗"
+                    data-cat="动作游戏 / 近战格斗"
+                    data-desc="月下剪影水墨风格斗；连斩计数与见切特效"
+                    data-tag="HTML / Canvas / JavaScript · 242 次工具调用"
+                    aria-label="播放 活影 · 月下格斗 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8924279.jpg" alt="活影 · 月下格斗" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">活影 · 月下格斗</h3>
+                        <span class="sample-cat">动作游戏 / 近战格斗</span>
+                      </div>
+                      <p class="sample-desc">月下剪影水墨风格斗；连斩计数与见切特效</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 242 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8884894.mp4"
+                    data-poster="media/g_8884894.jpg"
+                    data-title="三角洲行动"
+                    data-cat="动作游戏 / 枪战射击"
+                    data-desc="像素风夜战俯视射击；手电光锥与战术小地图"
+                    data-tag="HTML / Canvas / JavaScript · 161 次工具调用"
+                    aria-label="播放 三角洲行动 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8884894.jpg" alt="三角洲行动" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">三角洲行动</h3>
+                        <span class="sample-cat">动作游戏 / 枪战射击</span>
+                      </div>
+                      <p class="sample-desc">像素风夜战俯视射击；手电光锥与战术小地图</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 161 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8888795.mp4"
+                    data-poster="media/g_8888795.jpg"
+                    data-title="霓虹禁区·破界行动"
+                    data-cat="动作游戏 / 枪战射击"
+                    data-desc="赛博霓虹第一人称射击；命中特效与连击倍率；血量弹药雷达HUD"
+                    data-tag="Canvas 光线投射 / 原生 JS / Node.js · 154 次工具调用"
+                    aria-label="播放 霓虹禁区·破界行动 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8888795.jpg" alt="霓虹禁区·破界行动" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">霓虹禁区·破界行动</h3>
+                        <span class="sample-cat">动作游戏 / 枪战射击</span>
+                      </div>
+                      <p class="sample-desc">赛博霓虹第一人称射击；命中特效与连击倍率；血量弹药雷达HUD</p>
+                      <div class="sample-meta mono">Canvas 光线投射 / 原生 JS / Node.js · 154 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8882960.mp4"
+                    data-poster="media/g_8882960.jpg"
+                    data-title="苍穹突击"
+                    data-cat="动作游戏 / 枪战射击"
+                    data-desc="五关式空战弹幕闯关；炸弹清屏冲击波特效；连击倍率与血量HUD"
+                    data-tag="Canvas 2D / 原生 JS / Node.js · 212 次工具调用"
+                    aria-label="播放 苍穹突击 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8882960.jpg" alt="苍穹突击" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">苍穹突击</h3>
+                        <span class="sample-cat">动作游戏 / 枪战射击</span>
+                      </div>
+                      <p class="sample-desc">五关式空战弹幕闯关；炸弹清屏冲击波特效；连击倍率与血量HUD</p>
+                      <div class="sample-meta mono">Canvas 2D / 原生 JS / Node.js · 212 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8970901.mp4"
+                    data-poster="media/g_8970901.jpg"
+                    data-title="永冬余烬"
+                    data-cat="动作游戏 / 枪战射击"
+                    data-desc="风雪夜战霜怒巨像Boss；狼群围攻与伤害数字；血量体温弹药HUD"
+                    data-tag="Canvas 2D / 原生 JS / Node.js · 151 次工具调用"
+                    aria-label="播放 永冬余烬 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8970901.jpg" alt="永冬余烬" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">永冬余烬</h3>
+                        <span class="sample-cat">动作游戏 / 枪战射击</span>
+                      </div>
+                      <p class="sample-desc">风雪夜战霜怒巨像Boss；狼群围攻与伤害数字；血量体温弹药HUD</p>
+                      <div class="sample-meta mono">Canvas 2D / 原生 JS / Node.js · 151 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8999178.mp4"
+                    data-poster="media/g_8999178.jpg"
+                    data-title="怒海热兰遮1661"
+                    data-cat="策略游戏 / 即时战略"
+                    data-desc="火船齐射围攻荷军旗舰；棱堡主城血量实时变化"
+                    data-tag="HTML / Canvas / JavaScript · 283 次工具调用"
+                    aria-label="播放 怒海热兰遮1661 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8999178.jpg" alt="怒海热兰遮1661" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">怒海热兰遮1661</h3>
+                        <span class="sample-cat">策略游戏 / 即时战略</span>
+                      </div>
+                      <p class="sample-desc">火船齐射围攻荷军旗舰；棱堡主城血量实时变化</p>
+                      <div class="sample-meta mono">HTML / Canvas / JavaScript · 283 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8937881.mp4"
+                    data-poster="media/g_8937881.jpg"
+                    data-title="古庙追影"
+                    data-cat="动作游戏 / 跑酷"
+                    data-desc="三车道跳跃滑铲躲火坑；玉面神兽紧追不舍"
+                    data-tag="Three.js / Vite · 271 次工具调用"
+                    aria-label="播放 古庙追影 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8937881.jpg" alt="古庙追影" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">古庙追影</h3>
+                        <span class="sample-cat">动作游戏 / 跑酷</span>
+                      </div>
+                      <p class="sample-desc">三车道跳跃滑铲躲火坑；玉面神兽紧追不舍</p>
+                      <div class="sample-meta mono">Three.js / Vite · 271 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8958734.mp4"
+                    data-poster="media/g_8958734.jpg"
+                    data-title="艾瑟兰挽歌"
+                    data-cat="角色扮演 RPG"
+                    data-desc="职业选择与对话分支；回合制战斗与火球术；任务追踪与升级成长"
+                    data-tag="原生 ES Module / SVG / WebAudio · 342 次工具调用"
+                    aria-label="播放 艾瑟兰挽歌 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8958734.jpg" alt="艾瑟兰挽歌" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">艾瑟兰挽歌</h3>
+                        <span class="sample-cat">角色扮演 RPG</span>
+                      </div>
+                      <p class="sample-desc">职业选择与对话分支；回合制战斗与火球术；任务追踪与升级成长</p>
+                      <div class="sample-meta mono">原生 ES Module / SVG / WebAudio · 342 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8897326.mp4"
+                    data-poster="media/g_8897326.jpg"
+                    data-title="庭院守卫"
+                    data-cat="策略游戏 / 塔防"
+                    data-desc="6 种植物与阳光经济；樱桃炸弹范围爆发；僵尸分波进攻"
+                    data-tag="Canvas 2D / 原生 JavaScript / WebAudio · 202 次工具调用"
+                    aria-label="播放 庭院守卫 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8897326.jpg" alt="庭院守卫" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">庭院守卫</h3>
+                        <span class="sample-cat">策略游戏 / 塔防</span>
+                      </div>
+                      <p class="sample-desc">6 种植物与阳光经济；樱桃炸弹范围爆发；僵尸分波进攻</p>
+                      <div class="sample-meta mono">Canvas 2D / 原生 JavaScript / WebAudio · 202 次工具调用</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+
+                <div class="tab-pane" data-pane="g2" role="tabpanel">
+                  <div class="tab-pane-note">基于 Three.js 与原生 WebGL 的三维实体结构拆解、仿真台与数字孪生</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8341762.mp4"
+                    data-poster="media/g_8341762.jpg"
+                    data-title="AURORA VII 重型火箭"
+                    data-cat="三维实体模型 / 交通载具"
+                    data-desc="拖动旋转环视箭体；点火查看推力遥测"
+                    data-tag="Three.js / Vite · 194 次工具调用"
+                    aria-label="播放 AURORA VII 重型火箭 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8341762.jpg" alt="AURORA VII 重型火箭" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">AURORA VII 重型火箭</h3>
+                        <span class="sample-cat">三维实体模型 / 交通载具</span>
+                      </div>
+                      <p class="sample-desc">拖动旋转环视箭体；点火查看推力遥测</p>
+                      <div class="sample-meta mono">Three.js / Vite · 194 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8331748.mp4"
+                    data-poster="media/g_8331748.jpg"
+                    data-title="极光SC-07侦察飞船"
+                    data-cat="三维实体模型 / 交通载具"
+                    data-desc="拖动缩放查看舱体细节；原生WebGL喷口辉光"
+                    data-tag="WebGL · 173 次工具调用"
+                    aria-label="播放 极光SC-07侦察飞船 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8331748.jpg" alt="极光SC-07侦察飞船" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">极光SC-07侦察飞船</h3>
+                        <span class="sample-cat">三维实体模型 / 交通载具</span>
+                      </div>
+                      <p class="sample-desc">拖动缩放查看舱体细节；原生WebGL喷口辉光</p>
+                      <div class="sample-meta mono">WebGL · 173 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8943213.mp4"
+                    data-poster="media/g_8943213.jpg"
+                    data-title="J-20 威龙三维结构模型"
+                    data-cat="三维实体模型 / 交通载具"
+                    data-desc="拖动旋转,聚焦进气道与尾喷；结构分解与线框视图"
+                    data-tag="Three.js / Vite · 179 次工具调用"
+                    aria-label="播放 J-20 威龙三维结构模型 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8943213.jpg" alt="J-20 威龙三维结构模型" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">J-20 威龙三维结构模型</h3>
+                        <span class="sample-cat">三维实体模型 / 交通载具</span>
+                      </div>
+                      <p class="sample-desc">拖动旋转,聚焦进气道与尾喷；结构分解与线框视图</p>
+                      <div class="sample-meta mono">Three.js / Vite · 179 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8169163.mp4"
+                    data-poster="media/g_8169163.jpg"
+                    data-title="极光号空间站"
+                    data-cat="三维实体模型 / 机械与工业设备"
+                    data-desc="拖动环绕空间站细节；太阳翼收拢与展开"
+                    data-tag="Three.js / Vite · 186 次工具调用"
+                    aria-label="播放 极光号空间站 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8169163.jpg" alt="极光号空间站" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">极光号空间站</h3>
+                        <span class="sample-cat">三维实体模型 / 机械与工业设备</span>
+                      </div>
+                      <p class="sample-desc">拖动环绕空间站细节；太阳翼收拢与展开</p>
+                      <div class="sample-meta mono">Three.js / Vite · 186 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8889854.mp4"
+                    data-poster="media/g_8889854.jpg"
+                    data-title="KINETICA 动态齿轮组"
+                    data-cat="三维实体模型 / 机械与工业设备"
+                    data-desc="点选行星齿轮查看转速；拖动环视,拆解齿轮结构"
+                    data-tag="Three.js / Vite · 194 次工具调用"
+                    aria-label="播放 KINETICA 动态齿轮组 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8889854.jpg" alt="KINETICA 动态齿轮组" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">KINETICA 动态齿轮组</h3>
+                        <span class="sample-cat">三维实体模型 / 机械与工业设备</span>
+                      </div>
+                      <p class="sample-desc">点选行星齿轮查看转速；拖动环视,拆解齿轮结构</p>
+                      <div class="sample-meta mono">Three.js / Vite · 194 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8927346.mp4"
+                    data-poster="media/g_8927346.jpg"
+                    data-title="蓝丝绒生日蛋糕"
+                    data-cat="单体模型作品"
+                    data-desc="点燃蜡烛，烛光照亮蛋糕；熄灭后满室生辉浮现祝福"
+                    data-tag="Three.js / Vite · 118 次工具调用"
+                    aria-label="播放 蓝丝绒生日蛋糕 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8927346.jpg" alt="蓝丝绒生日蛋糕" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">蓝丝绒生日蛋糕</h3>
+                        <span class="sample-cat">单体模型作品</span>
+                      </div>
+                      <p class="sample-desc">点燃蜡烛，烛光照亮蛋糕；熄灭后满室生辉浮现祝福</p>
+                      <div class="sample-meta mono">Three.js / Vite · 118 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8882750.mp4"
+                    data-poster="media/g_8882750.jpg"
+                    data-title="蜂箱里的小小宇宙"
+                    data-cat="三维实体模型 / 产品与器物"
+                    data-desc="拖动环绕蜂箱360°；外观剖面分解三视图"
+                    data-tag="Three.js / Vite · 115 次工具调用"
+                    aria-label="播放 蜂箱里的小小宇宙 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8882750.jpg" alt="蜂箱里的小小宇宙" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">蜂箱里的小小宇宙</h3>
+                        <span class="sample-cat">三维实体模型 / 产品与器物</span>
+                      </div>
+                      <p class="sample-desc">拖动环绕蜂箱360°；外观剖面分解三视图</p>
+                      <div class="sample-meta mono">Three.js / Vite · 115 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8988921.mp4"
+                    data-poster="media/g_8988921.jpg"
+                    data-title="无人机飞行仿真台"
+                    data-cat="三维实体模型 / 机械与工业设备"
+                    data-desc="环绕/跟随/俯视视角切换；实时遥测与小地图"
+                    data-tag="React / Three.js / TypeScript / Vite · 206 次工具调用"
+                    aria-label="播放 无人机飞行仿真台 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8988921.jpg" alt="无人机飞行仿真台" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">无人机飞行仿真台</h3>
+                        <span class="sample-cat">三维实体模型 / 机械与工业设备</span>
+                      </div>
+                      <p class="sample-desc">环绕/跟随/俯视视角切换；实时遥测与小地图</p>
+                      <div class="sample-meta mono">React / Three.js / TypeScript / Vite · 206 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8947883.mp4"
+                    data-poster="media/g_8947883.jpg"
+                    data-title="参数化机械构型台"
+                    data-cat="三维实体模型 / 机械与工业设备"
+                    data-desc="滑杆实时重建几何；法兰盘齿轮阶梯轴切换"
+                    data-tag="Three.js / React / Vite · 205 次工具调用"
+                    aria-label="播放 参数化机械构型台 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8947883.jpg" alt="参数化机械构型台" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">参数化机械构型台</h3>
+                        <span class="sample-cat">三维实体模型 / 机械与工业设备</span>
+                      </div>
+                      <p class="sample-desc">滑杆实时重建几何；法兰盘齿轮阶梯轴切换</p>
+                      <div class="sample-meta mono">Three.js / React / Vite · 205 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8976663.mp4"
+                    data-poster="media/g_8976663.jpg"
+                    data-title="双柱举升机安全实训"
+                    data-cat="三维实体模型 / 机械与工业设备"
+                    data-desc="键盘驾车入位+驻车制动；拖动视角环绕车间"
+                    data-tag="Three.js / Vite · 241 次工具调用"
+                    aria-label="播放 双柱举升机安全实训 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8976663.jpg" alt="双柱举升机安全实训" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">双柱举升机安全实训</h3>
+                        <span class="sample-cat">三维实体模型 / 机械与工业设备</span>
+                      </div>
+                      <p class="sample-desc">键盘驾车入位+驻车制动；拖动视角环绕车间</p>
+                      <div class="sample-meta mono">Three.js / Vite · 241 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8937981.mp4"
+                    data-poster="media/g_8937981.jpg"
+                    data-title="星港汇客流孪生"
+                    data-cat="三维场景作品"
+                    data-desc="3D楼层孪生看板；热力动线图层切换"
+                    data-tag="Three.js / React / Vite · 156 次工具调用"
+                    aria-label="播放 星港汇客流孪生 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8937981.jpg" alt="星港汇客流孪生" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">星港汇客流孪生</h3>
+                        <span class="sample-cat">三维场景作品</span>
+                      </div>
+                      <p class="sample-desc">3D楼层孪生看板；热力动线图层切换</p>
+                      <div class="sample-meta mono">Three.js / React / Vite · 156 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8305172.mp4"
+                    data-poster="media/g_8305172.jpg"
+                    data-title="莫高窟三维漫游"
+                    data-cat="建筑与城市场景 / 建筑与展陈"
+                    data-desc="九层楼与崖壁洞窟；拖动环视滚轮近观"
+                    data-tag="Three.js / Vite · 383 次工具调用"
+                    aria-label="播放 莫高窟三维漫游 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8305172.jpg" alt="莫高窟三维漫游" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">莫高窟三维漫游</h3>
+                        <span class="sample-cat">建筑与城市场景 / 建筑与展陈</span>
+                      </div>
+                      <p class="sample-desc">九层楼与崖壁洞窟；拖动环视滚轮近观</p>
+                      <div class="sample-meta mono">Three.js / Vite · 383 次工具调用</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+
+                <div class="tab-pane" data-pane="g4" role="tabpanel">
+                  <div class="tab-pane-note">数学推导、物理光学、生命医学与计算机算法的交互式实验台</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8947854.mp4"
+                    data-poster="media/g_8947854.jpg"
+                    data-title="反向传播推导实验台"
+                    data-cat="软件与计算知识可视化"
+                    data-desc="六步逐层推导误差回流；切换XOR样本看数值联动；一键应用参数更新"
+                    data-tag="HTML / CSS / JavaScript · 202 次工具调用"
+                    aria-label="播放 反向传播推导实验台 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8947854.jpg" alt="反向传播推导实验台" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">反向传播推导实验台</h3>
+                        <span class="sample-cat">软件与计算知识可视化</span>
+                      </div>
+                      <p class="sample-desc">六步逐层推导误差回流；切换XOR样本看数值联动；一键应用参数更新</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript · 202 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8953810.mp4"
+                    data-poster="media/g_8953810.jpg"
+                    data-title="曲率与曲率圆实验室"
+                    data-cat="数学与统计知识可视化"
+                    data-desc="拖动切点看曲率圆收放；五种曲线一键切换；渐屈线与实时读数"
+                    data-tag="HTML / CSS / JavaScript / Node.js · 193 次工具调用"
+                    aria-label="播放 曲率与曲率圆实验室 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8953810.jpg" alt="曲率与曲率圆实验室" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">曲率与曲率圆实验室</h3>
+                        <span class="sample-cat">数学与统计知识可视化</span>
+                      </div>
+                      <p class="sample-desc">拖动切点看曲率圆收放；五种曲线一键切换；渐屈线与实时读数</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript / Node.js · 193 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8978571.mp4"
+                    data-poster="media/g_8978571.jpg"
+                    data-title="凸透镜成像规律"
+                    data-cat="自然科学知识可视化"
+                    data-desc="拖动物体看像距变化；实像虚像光路即时切换"
+                    data-tag="Canvas / JavaScript · 102 次工具调用"
+                    aria-label="播放 凸透镜成像规律 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8978571.jpg" alt="凸透镜成像规律" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">凸透镜成像规律</h3>
+                        <span class="sample-cat">自然科学知识可视化</span>
+                      </div>
+                      <p class="sample-desc">拖动物体看像距变化；实像虚像光路即时切换</p>
+                      <div class="sample-meta mono">Canvas / JavaScript · 102 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_9001117.mp4"
+                    data-poster="media/g_9001117.jpg"
+                    data-title="矩阵乘法顺序实验"
+                    data-cat="数学与统计知识可视化"
+                    data-desc="AB与BA双路径同步动画；预设一键对比交换性"
+                    data-tag="Canvas / JavaScript · 65 次工具调用"
+                    aria-label="播放 矩阵乘法顺序实验 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_9001117.jpg" alt="矩阵乘法顺序实验" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">矩阵乘法顺序实验</h3>
+                        <span class="sample-cat">数学与统计知识可视化</span>
+                      </div>
+                      <p class="sample-desc">AB与BA双路径同步动画；预设一键对比交换性</p>
+                      <div class="sample-meta mono">Canvas / JavaScript · 65 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8882719.mp4"
+                    data-poster="media/g_8882719.jpg"
+                    data-title="冲积扇形成五步图解"
+                    data-cat="自然科学知识可视化"
+                    data-desc="五阶段动画推演扇面扩展；坡度流速粒径实时联动；判读知识卡"
+                    data-tag="HTML / CSS / JavaScript / SVG · 105 次工具调用"
+                    aria-label="播放 冲积扇形成五步图解 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8882719.jpg" alt="冲积扇形成五步图解" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">冲积扇形成五步图解</h3>
+                        <span class="sample-cat">自然科学知识可视化</span>
+                      </div>
+                      <p class="sample-desc">五阶段动画推演扇面扩展；坡度流速粒径实时联动；判读知识卡</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript / SVG · 105 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8947256.mp4"
+                    data-poster="media/g_8947256.jpg"
+                    data-title="细胞分化路径模型"
+                    data-cat="生命与医学知识可视化"
+                    data-desc="拖拽因子诱导细胞分化；分化进度与细胞形态变化；基因表达谱同步更新"
+                    data-tag="HTML / CSS / JavaScript · 139 次工具调用"
+                    aria-label="播放 细胞分化路径模型 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8947256.jpg" alt="细胞分化路径模型" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">细胞分化路径模型</h3>
+                        <span class="sample-cat">生命与医学知识可视化</span>
+                      </div>
+                      <p class="sample-desc">拖拽因子诱导细胞分化；分化进度与细胞形态变化；基因表达谱同步更新</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript · 139 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8953347.mp4"
+                    data-poster="media/g_8953347.jpg"
+                    data-title="云的形成实验室"
+                    data-cat="自然科学知识可视化"
+                    data-desc="一键切换雷暴积雨云；拖动参数实时改云型；十种云四个家族图谱"
+                    data-tag="HTML / CSS / JavaScript · 155 次工具调用"
+                    aria-label="播放 云的形成实验室 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8953347.jpg" alt="云的形成实验室" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">云的形成实验室</h3>
+                        <span class="sample-cat">自然科学知识可视化</span>
+                      </div>
+                      <p class="sample-desc">一键切换雷暴积雨云；拖动参数实时改云型；十种云四个家族图谱</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript · 155 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8932085.mp4"
+                    data-poster="media/g_8932085.jpg"
+                    data-title="进程互斥演示"
+                    data-cat="软件与计算知识可视化"
+                    data-desc="关闭互斥锁复现冲突；时间线标出并发冲突；信号量伪码同步高亮"
+                    data-tag="Node.js / HTML / CSS / JavaScript · 93 次工具调用"
+                    aria-label="播放 进程互斥演示 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8932085.jpg" alt="进程互斥演示" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">进程互斥演示</h3>
+                        <span class="sample-cat">软件与计算知识可视化</span>
+                      </div>
+                      <p class="sample-desc">关闭互斥锁复现冲突；时间线标出并发冲突；信号量伪码同步高亮</p>
+                      <div class="sample-meta mono">Node.js / HTML / CSS / JavaScript · 93 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8955577.mp4"
+                    data-poster="media/g_8955577.jpg"
+                    data-title="简谐运动实验室"
+                    data-cat="自然科学知识可视化"
+                    data-desc="拖动参数实时看曲线；弹簧振子与单摆切换；位移速度加速度读数"
+                    data-tag="HTML / CSS / JavaScript · 200 次工具调用"
+                    aria-label="播放 简谐运动实验室 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8955577.jpg" alt="简谐运动实验室" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">简谐运动实验室</h3>
+                        <span class="sample-cat">自然科学知识可视化</span>
+                      </div>
+                      <p class="sample-desc">拖动参数实时看曲线；弹簧振子与单摆切换；位移速度加速度读数</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript · 200 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8959539.mp4"
+                    data-poster="media/g_8959539.jpg"
+                    data-title="冒泡排序演示"
+                    data-cat="软件与计算知识可视化"
+                    data-desc="单步播放排序过程；实时统计比较交换；JS/Python代码高亮"
+                    data-tag="HTML / CSS / JavaScript · 72 次工具调用"
+                    aria-label="播放 冒泡排序演示 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8959539.jpg" alt="冒泡排序演示" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">冒泡排序演示</h3>
+                        <span class="sample-cat">软件与计算知识可视化</span>
+                      </div>
+                      <p class="sample-desc">单步播放排序过程；实时统计比较交换；JS/Python代码高亮</p>
+                      <div class="sample-meta mono">HTML / CSS / JavaScript · 72 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8973402.mp4"
+                    data-poster="media/g_8973402.jpg"
+                    data-title="数形实验室"
+                    data-cat="数学与统计知识可视化"
+                    data-desc="拖动滑块实时算面积；圆周拉直展开演示；九个小学数学主题"
+                    data-tag="React / TypeScript / Vite · 317 次工具调用"
+                    aria-label="播放 数形实验室 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8973402.jpg" alt="数形实验室" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">数形实验室</h3>
+                        <span class="sample-cat">数学与统计知识可视化</span>
+                      </div>
+                      <p class="sample-desc">拖动滑块实时算面积；圆周拉直展开演示；九个小学数学主题</p>
+                      <div class="sample-meta mono">React / TypeScript / Vite · 317 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8924481.mp4"
+                    data-poster="media/g_8924481.jpg"
+                    data-title="文脉非遗算法实验室"
+                    data-cat="人文与社会知识可视化"
+                    data-desc="非遗语义检索与评分；PageRank关系网络；PCA语义星图"
+                    data-tag="Vite / JavaScript / CSS · 395 次工具调用"
+                    aria-label="播放 文脉非遗算法实验室 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8924481.jpg" alt="文脉非遗算法实验室" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">文脉非遗算法实验室</h3>
+                        <span class="sample-cat">人文与社会知识可视化</span>
+                      </div>
+                      <p class="sample-desc">非遗语义检索与评分；PageRank关系网络；PCA语义星图</p>
+                      <div class="sample-meta mono">Vite / JavaScript / CSS · 395 次工具调用</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+
+                <div class="tab-pane" data-pane="g5" role="tabpanel">
+                  <div class="tab-pane-note">多维统计图表、地理空间轨迹、监控大屏与交互式分析报表</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8240741.mp4"
+                    data-poster="media/g_8240741.jpg"
+                    data-title="Nebula增长总览看板"
+                    data-cat="指标卡/仪表图"
+                    data-desc="7/30/90天范围切换；指标卡带迷你走势"
+                    data-tag="127 次工具调用"
+                    aria-label="播放 Nebula增长总览看板 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8240741.jpg" alt="Nebula增长总览看板" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Nebula增长总览看板</h3>
+                        <span class="sample-cat">指标卡/仪表图</span>
+                      </div>
+                      <p class="sample-desc">7/30/90天范围切换；指标卡带迷你走势</p>
+                      <div class="sample-meta mono">127 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8241348.mp4"
+                    data-poster="media/g_8241348.jpg"
+                    data-title="云谱气象制图工作台"
+                    data-cat="统计图表 / 空间与数值场图"
+                    data-desc="五类气象图一键切换；悬停十字线显示详情"
+                    data-tag="原生JS / SVG · 267 次工具调用"
+                    aria-label="播放 云谱气象制图工作台 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8241348.jpg" alt="云谱气象制图工作台" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">云谱气象制图工作台</h3>
+                        <span class="sample-cat">统计图表 / 空间与数值场图</span>
+                      </div>
+                      <p class="sample-desc">五类气象图一键切换；悬停十字线显示详情</p>
+                      <div class="sample-meta mono">原生JS / SVG · 267 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8241416.mp4"
+                    data-poster="media/g_8241416.jpg"
+                    data-title="光伏日发电量报表"
+                    data-cat="时间序列数据"
+                    data-desc="电站与月份切换联动；悬停显示单日发电明细"
+                    data-tag="JavaScript / SVG · 138 次工具调用"
+                    aria-label="播放 光伏日发电量报表 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8241416.jpg" alt="光伏日发电量报表" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">光伏日发电量报表</h3>
+                        <span class="sample-cat">时间序列数据</span>
+                      </div>
+                      <p class="sample-desc">电站与月份切换联动；悬停显示单日发电明细</p>
+                      <div class="sample-meta mono">JavaScript / SVG · 138 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8313712.mp4"
+                    data-poster="media/g_8313712.jpg"
+                    data-title="植数样方植物统计"
+                    data-cat="类别量值数据"
+                    data-desc="点选涂格实时算覆盖率；样方热力色块"
+                    data-tag="160 次工具调用"
+                    aria-label="播放 植数样方植物统计 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8313712.jpg" alt="植数样方植物统计" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">植数样方植物统计</h3>
+                        <span class="sample-cat">类别量值数据</span>
+                      </div>
+                      <p class="sample-desc">点选涂格实时算覆盖率；样方热力色块</p>
+                      <div class="sample-meta mono">160 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8431417.mp4"
+                    data-poster="media/g_8431417.jpg"
+                    data-title="Kafka全景监控看板"
+                    data-cat="时间序列数据"
+                    data-desc="时间范围与集群切换；折线悬停读数"
+                    data-tag="JavaScript / SVG · 124 次工具调用"
+                    aria-label="播放 Kafka全景监控看板 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8431417.jpg" alt="Kafka全景监控看板" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Kafka全景监控看板</h3>
+                        <span class="sample-cat">时间序列数据</span>
+                      </div>
+                      <p class="sample-desc">时间范围与集群切换；折线悬停读数</p>
+                      <div class="sample-meta mono">JavaScript / SVG · 124 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8824948.mp4"
+                    data-poster="media/g_8824948.jpg"
+                    data-title="我们的足迹地图"
+                    data-cat="地理空间数据"
+                    data-desc="中国地图城市路线连线；逐站播放旅程与城市卡片"
+                    data-tag="ECharts / Vite · 175 次工具调用"
+                    aria-label="播放 我们的足迹地图 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8824948.jpg" alt="我们的足迹地图" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">我们的足迹地图</h3>
+                        <span class="sample-cat">地理空间数据</span>
+                      </div>
+                      <p class="sample-desc">中国地图城市路线连线；逐站播放旅程与城市卡片</p>
+                      <div class="sample-meta mono">ECharts / Vite · 175 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8897689.mp4"
+                    data-poster="media/g_8897689.jpg"
+                    data-title="曲率函数图像工坊"
+                    data-cat="空间场数据"
+                    data-desc="多函数实时叠加绘制；滚轮缩放拖拽平移；明暗主题切换"
+                    data-tag="原生JS / Canvas / Node · 134 次工具调用"
+                    aria-label="播放 曲率函数图像工坊 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8897689.jpg" alt="曲率函数图像工坊" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">曲率函数图像工坊</h3>
+                        <span class="sample-cat">空间场数据</span>
+                      </div>
+                      <p class="sample-desc">多函数实时叠加绘制；滚轮缩放拖拽平移；明暗主题切换</p>
+                      <div class="sample-meta mono">原生JS / Canvas / Node · 134 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8906197.mp4"
+                    data-poster="media/g_8906197.jpg"
+                    data-title="AUC实验台"
+                    data-cat="统计图表 / 统计分布图"
+                    data-desc="拖动阈值实时看ROC曲线；混淆矩阵与指标联动"
+                    data-tag="原生JS / SVG / Node · 147 次工具调用"
+                    aria-label="播放 AUC实验台 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8906197.jpg" alt="AUC实验台" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">AUC实验台</h3>
+                        <span class="sample-cat">统计图表 / 统计分布图</span>
+                      </div>
+                      <p class="sample-desc">拖动阈值实时看ROC曲线；混淆矩阵与指标联动</p>
+                      <div class="sample-meta mono">原生JS / SVG / Node · 147 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8940860.mp4"
+                    data-poster="media/g_8940860.jpg"
+                    data-title="Flux数据波动报表"
+                    data-cat="数据表格"
+                    data-desc="自动生成波动解读；指标粒度即时重算"
+                    data-tag="Express / 原生JavaScript · 325 次工具调用"
+                    aria-label="播放 Flux数据波动报表 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8940860.jpg" alt="Flux数据波动报表" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Flux数据波动报表</h3>
+                        <span class="sample-cat">数据表格</span>
+                      </div>
+                      <p class="sample-desc">自动生成波动解读；指标粒度即时重算</p>
+                      <div class="sample-meta mono">Express / 原生JavaScript · 325 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8969259.mp4"
+                    data-poster="media/g_8969259.jpg"
+                    data-title="明眸校园视力筛查"
+                    data-cat="时间序列数据"
+                    data-desc="视力不良率趋势与年级对比；学生追踪名单与班级对比"
+                    data-tag="React / Vite / TypeScript / Recharts · 255 次工具调用"
+                    aria-label="播放 明眸校园视力筛查 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8969259.jpg" alt="明眸校园视力筛查" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">明眸校园视力筛查</h3>
+                        <span class="sample-cat">时间序列数据</span>
+                      </div>
+                      <p class="sample-desc">视力不良率趋势与年级对比；学生追踪名单与班级对比</p>
+                      <div class="sample-meta mono">React / Vite / TypeScript / Recharts · 255 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8972600.mp4"
+                    data-poster="media/g_8972600.jpg"
+                    data-title="Python实验数据看板"
+                    data-cat="统计图表 / 序列与比较图"
+                    data-desc="提交趋势悬停与班级筛选；成绩分布与完成矩阵热力"
+                    data-tag="原生JS / SVG / Node · 131 次工具调用"
+                    aria-label="播放 Python实验数据看板 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8972600.jpg" alt="Python实验数据看板" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">Python实验数据看板</h3>
+                        <span class="sample-cat">统计图表 / 序列与比较图</span>
+                      </div>
+                      <p class="sample-desc">提交趋势悬停与班级筛选；成绩分布与完成矩阵热力</p>
+                      <div class="sample-meta mono">原生JS / SVG / Node · 131 次工具调用</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/g_8977074.mp4"
+                    data-poster="media/g_8977074.jpg"
+                    data-title="CUBICA立体柱状图工坊"
+                    data-cat="统计图表 / 序列与比较图"
+                    data-desc="立体柱体生长动画；亮暗主题切换"
+                    data-tag="Vite · 201 次工具调用"
+                    aria-label="播放 CUBICA立体柱状图工坊 演示视频">
+                    <div class="sample-thumb">
+                      <img src="media/g_8977074.jpg" alt="CUBICA立体柱状图工坊" loading="lazy" />
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                          <path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">CUBICA立体柱状图工坊</h3>
+                        <span class="sample-cat">统计图表 / 序列与比较图</span>
+                      </div>
+                      <p class="sample-desc">立体柱体生长动画；亮暗主题切换</p>
+                      <div class="sample-meta mono">Vite · 201 次工具调用</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="sheet-foot wide">
+            <a href="#overview">回到顶部 ↑</a>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Video Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="训练产物演示视频预览">
+    <div class="lightbox-top">
+      <div class="lightbox-caption">
+        <div class="lightbox-title-row">
+          <strong id="lbTitle"></strong>
+          <span class="lightbox-cat" id="lbCat"></span>
+        </div>
+        <div class="lightbox-sub" id="lbDesc"></div>
+      </div>
+      <div class="lightbox-controls">
+        <span class="mono" id="lbCount" style="font-size:12.5px;color:#94a3b8;margin-right:6px;"></span>
+        <button type="button" class="lb-btn" id="lbPrev">← 上一个</button>
+        <button type="button" class="lb-btn" id="lbNext">下一个 →</button>
+        <button type="button" class="lb-btn" id="lbClose">关闭 Esc</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lbStage">
+      <video id="lbVideo" controls playsinline loop preload="metadata"></video>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const workspace = document.getElementById("workspace");
+      const collapseBtn = document.getElementById("collapseBtn");
+      const expandBtn = document.getElementById("expandBtn");
+
+      if (collapseBtn) {
+        collapseBtn.addEventListener("click", function () {
+          workspace.classList.add("sidebar-collapsed");
+        });
+      }
+      if (expandBtn) {
+        expandBtn.addEventListener("click", function () {
+          workspace.classList.remove("sidebar-collapsed");
+        });
+      }
+
+      /* Scroll-Spy for Antigravity Sidebar & Breadcrumb */
+      const navLinks = Array.from(document.querySelectorAll("#sidebarNav a, #mobileNav a"));
+      const sections = Array.from(document.querySelectorAll("section[id]"));
+      const crumbCurrent = document.getElementById("crumbCurrent");
+
+      function syncNav() {
+        let current = sections[0];
+        for (const sec of sections) {
+          if (sec.getBoundingClientRect().top <= 140) {
+            current = sec;
+          }
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          current = sections[sections.length - 1];
+        }
+        if (!current) return;
+        const targetHref = "#" + current.id;
+        navLinks.forEach(function (link) {
+          const isMatch = link.getAttribute("href") === targetHref;
+          link.classList.toggle("active", isMatch);
+          if (isMatch && link.closest("#sidebarNav") && crumbCurrent) {
+            crumbCurrent.textContent = link.textContent.replace(/^\d+\s*·\s*/, "").trim();
+          }
+        });
+      }
+
+      window.addEventListener("scroll", syncNav, { passive: true });
+      syncNav();
+
+      /* Background Video & Image Preloader */
+      const preloadedVideoMap = new Map();
+      const inFlightVideoMap = new Map();
+      const preloadQueue = [];
+      let activePreloadWorkers = 0;
+      const MAX_PRELOAD_WORKERS = 3;
+
+      function enqueueVideos(urls, front) {
+        const list = front ? urls.slice().reverse() : urls;
+        list.forEach(function (src) {
+          if (!src || preloadedVideoMap.has(src) || inFlightVideoMap.has(src)) return;
+          const existingIdx = preloadQueue.indexOf(src);
+          if (existingIdx !== -1) {
+            if (!front) return;
+            preloadQueue.splice(existingIdx, 1);
+          }
+          if (front) {
+            preloadQueue.unshift(src);
+          } else {
+            preloadQueue.push(src);
+          }
+        });
+        pumpPreloadQueue();
+      }
+
+      function preloadSingleVideo(src) {
+        if (!src) return Promise.resolve("");
+        if (preloadedVideoMap.has(src)) return Promise.resolve(preloadedVideoMap.get(src));
+        if (inFlightVideoMap.has(src)) return inFlightVideoMap.get(src);
+        const task = fetch(src, { credentials: "same-origin" })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.blob();
+          })
+          .then(function (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            preloadedVideoMap.set(src, blobUrl);
+            document.querySelectorAll('.sample-card[data-video="' + src.replace(/"/g, '\\"') + '"]').forEach(function (el) {
+              el.setAttribute("data-preloaded", "1");
+            });
+            return blobUrl;
+          })
+          .catch(function () {
+            return "";
+          })
+          .finally(function () {
+            inFlightVideoMap.delete(src);
+          });
+        inFlightVideoMap.set(src, task);
+        return task;
+      }
+
+      function pumpPreloadQueue() {
+        while (activePreloadWorkers < MAX_PRELOAD_WORKERS && preloadQueue.length > 0) {
+          const nextSrc = preloadQueue.shift();
+          if (!nextSrc || preloadedVideoMap.has(nextSrc) || inFlightVideoMap.has(nextSrc)) continue;
+          activePreloadWorkers++;
+          preloadSingleVideo(nextSrc).finally(function () {
+            activePreloadWorkers--;
+            pumpPreloadQueue();
+          });
+        }
+      }
+
+      function prioritizeContainerVideos(container) {
+        if (!container) return;
+        const urls = Array.from(container.querySelectorAll(".sample-card[data-video]"))
+          .map(function (c) { return c.getAttribute("data-video"); })
+          .filter(Boolean);
+        enqueueVideos(urls, true);
+      }
+
+      function startBackgroundPreload() {
+        Array.from(document.querySelectorAll('img[loading="lazy"]')).forEach(function (img) {
+          img.loading = "eager";
+          const s = img.getAttribute("src");
+          if (s) {
+            const preImg = new Image();
+            preImg.src = s;
+          }
+        });
+        const visibleUrls = [];
+        const hiddenUrls = [];
+        Array.from(document.querySelectorAll(".sample-card[data-video]")).forEach(function (card) {
+          const src = card.getAttribute("data-video");
+          if (!src) return;
+          const pane = card.closest(".tab-pane");
+          if (pane && !pane.classList.contains("active")) {
+            hiddenUrls.push(src);
+          } else {
+            visibleUrls.push(src);
+          }
+        });
+        enqueueVideos(visibleUrls.concat(hiddenUrls), false);
+      }
+
+      if (document.readyState === "complete") {
+        setTimeout(startBackgroundPreload, 250);
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(startBackgroundPreload, 250);
+        }, { once: true });
+      }
+
+      /* Content Label Tabs Switching */
+      const tabsBar = document.getElementById("sampleTabs");
+      const tabBtns = Array.from(tabsBar.querySelectorAll(".tab-btn"));
+      const tabPanes = Array.from(document.querySelectorAll("#samplePanes .tab-pane"));
+
+      function activateTab(key) {
+        tabBtns.forEach(function (btn) {
+          const on = btn.getAttribute("data-tab") === key;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        tabPanes.forEach(function (pane) {
+          const isMatch = pane.getAttribute("data-pane") === key;
+          pane.classList.toggle("active", isMatch);
+          if (isMatch) prioritizeContainerVideos(pane);
+        });
+      }
+
+      tabsBar.addEventListener("click", function (e) {
+        const btn = e.target.closest(".tab-btn");
+        if (!btn) return;
+        activateTab(btn.getAttribute("data-tab"));
+      });
+
+      /* Video Lightbox for Training Artifact Cards (cycles within current active tab) */
+      const lb = document.getElementById("lightbox");
+      const lbVideo = document.getElementById("lbVideo");
+      const lbTitle = document.getElementById("lbTitle");
+      const lbCat = document.getElementById("lbCat");
+      const lbDesc = document.getElementById("lbDesc");
+      const lbCount = document.getElementById("lbCount");
+      let activeCards = [];
+      let activeIdx = 0;
+
+      function getCurrentPaneCards() {
+        const pane = document.querySelector("#samplePanes .tab-pane.active");
+        return pane ? Array.from(pane.querySelectorAll(".sample-card")) : [];
+      }
+
+      function openLightbox(cards, idx) {
+        if (!cards.length) return;
+        activeCards = cards;
+        activeIdx = (idx + cards.length) % cards.length;
+        const card = activeCards[activeIdx];
+        const videoSrc = card.getAttribute("data-video");
+        const posterSrc = card.getAttribute("data-poster");
+        const title = card.getAttribute("data-title") || "";
+        const cat = card.getAttribute("data-cat") || "";
+        const desc = card.getAttribute("data-desc") || "";
+        const tag = card.getAttribute("data-tag") || "";
+
+        lbTitle.textContent = title;
+        lbCat.textContent = cat;
+        lbDesc.textContent = tag ? (desc + "  ·  " + tag) : desc;
+        lbCount.textContent = (activeIdx + 1) + " / " + activeCards.length;
+
+        lbVideo.pause();
+        lbVideo.setAttribute("poster", posterSrc || "");
+        lbVideo.setAttribute("src", preloadedVideoMap.get(videoSrc) || videoSrc);
+        if (activeCards.length > 1) {
+          const nextCard = activeCards[(activeIdx + 1) % activeCards.length];
+          const prevCard = activeCards[(activeIdx - 1 + activeCards.length) % activeCards.length];
+          enqueueVideos([
+            videoSrc,
+            nextCard && nextCard.getAttribute("data-video"),
+            prevCard && prevCard.getAttribute("data-video")
+          ].filter(Boolean), true);
+        }
+        lbVideo.load();
+        lb.classList.add("open");
+        const playPromise = lbVideo.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(function () {});
+        }
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+        lbVideo.pause();
+        lbVideo.removeAttribute("src");
+        lbVideo.load();
+      }
+
+      document.getElementById("samplePanes").addEventListener("click", function (e) {
+        const card = e.target.closest(".sample-card");
+        if (!card) return;
+        const cards = getCurrentPaneCards();
+        const idx = cards.indexOf(card);
+        openLightbox(cards, idx >= 0 ? idx : 0);
+      });
+
+      document.getElementById("samplePanes").addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const card = e.target.closest(".sample-card");
+        if (!card) return;
+        e.preventDefault();
+        const cards = getCurrentPaneCards();
+        const idx = cards.indexOf(card);
+        openLightbox(cards, idx >= 0 ? idx : 0);
+      });
+
+      document.getElementById("lbPrev").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx - 1);
+      });
+      document.getElementById("lbNext").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx + 1);
+      });
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", function (e) {
+        if (e.target === lb || e.target.id === "lbStage") closeLightbox();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") openLightbox(activeCards, activeIdx - 1);
+        if (e.key === "ArrowRight") openLightbox(activeCards, activeIdx + 1);
+      });
+    })();
+  </script>
+</body>
+</html>
