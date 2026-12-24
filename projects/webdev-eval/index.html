@@ -1,0 +1,3138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebDev 产物质量自动评估方法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Cpath d='M16.3 17.2L21.3 22.6' stroke='%232563EB' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11' stroke='%23111318' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    /* =========================================================================
+       Antigravity Light Workspace × Minimalist Technical Narrative
+       >95% Monochrome White/Gray + Single Logical Blue Accent (#2563EB)
+       ========================================================================= */
+    :root {
+      --shell-bg: #f7f7f8;
+      --sidebar-active: #e6e6e9;
+      --sidebar-hover: #ececef;
+      --sheet-bg: #ffffff;
+      --surface: #fafafb;
+      --surface-subtle: #f3f4f6;
+
+      --ink: #111318;
+      --ink-body: #272b33;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --border-soft: #f1f2f5;
+
+      --accent: #2563eb;
+      --accent-tint: #eff4ff;
+      --accent-border: #93c5fd;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+      --sidebar-w: 236px;
+      --prose-w: 960px;
+      --wide-w: 960px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--shell-bg);
+      color: var(--ink-body);
+      font-size: 16px;
+      line-height: 1.78;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* =========================================================================
+       Outer App Shell: Quiet Left Sidebar + Inset White Paper Sheet
+       ========================================================================= */
+    .workspace {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+      transition: grid-template-columns 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed {
+      grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 20px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+      transition: opacity 0.18s ease, padding 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed .sidebar {
+      opacity: 0;
+      padding-left: 0;
+      padding-right: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .nav-group-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      background: var(--sidebar-active);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    /* =========================================================================
+       Main Inset White Paper Sheet
+       ========================================================================= */
+    .sheet-wrap {
+      padding: 10px 12px 16px 0;
+      min-width: 0;
+    }
+
+    .workspace.sidebar-collapsed .sheet-wrap {
+      padding-left: 12px;
+    }
+
+    .sheet {
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 12px;
+      min-height: calc(100vh - 26px);
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.02);
+    }
+
+    .sheet-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 50px;
+      padding: 0 24px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-soft);
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sheet-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expand-btn {
+      display: none;
+    }
+
+    .workspace.sidebar-collapsed .expand-btn {
+      display: inline-flex;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb strong {
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    .breadcrumb .sep {
+      margin: 0 7px;
+      color: #c8ccd4;
+    }
+
+    /* =========================================================================
+       Editorial Typography & Rhythm
+       ========================================================================= */
+    .doc-canvas {
+      max-width: calc(var(--wide-w) + 88px);
+      margin: 0 auto;
+      padding: 52px 44px 96px;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    .wide {
+      max-width: var(--wide-w);
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 3.3vw, 38px);
+      font-weight: 680;
+      color: var(--ink);
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      margin-bottom: 16px;
+    }
+
+    .hero-lead {
+      font-size: 16.5px;
+      line-height: 1.76;
+      color: var(--ink-secondary);
+    }
+
+    .hero-lead strong {
+      color: var(--ink);
+      font-weight: 580;
+    }
+
+    .hero-metrics {
+      max-width: var(--wide-w);
+      margin: 30px 0 0;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 650;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-val.accent {
+      color: var(--accent);
+    }
+
+    .metric-label {
+      margin-top: 6px;
+      font-size: 12.8px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    section {
+      scroll-margin-top: 70px;
+    }
+
+    section + section {
+      margin-top: 72px;
+      padding-top: 60px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    h2 {
+      font-size: 23px;
+      font-weight: 650;
+      color: var(--ink);
+      line-height: 1.35;
+      letter-spacing: -0.018em;
+      margin-bottom: 12px;
+    }
+
+    .section-intro {
+      font-size: 15.6px;
+      color: var(--ink-secondary);
+      margin-bottom: 24px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* =========================================================================
+       Question-Mark (?) Mechanism Tooltip Drawer
+       ========================================================================= */
+    .head-with-tip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .tip-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid #cbd2dc;
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      flex-shrink: 0;
+    }
+
+    .tip-btn:hover,
+    .tip-btn[aria-expanded="true"] {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .tip-drawer {
+      display: none;
+      padding: 11px 22px;
+      background: var(--accent-tint);
+      border-bottom: 1px solid var(--accent-border);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--ink-body);
+    }
+
+    .tip-drawer.open {
+      display: block;
+    }
+
+    /* =========================================================================
+       SVG Architecture & Principle Diagrams
+       ========================================================================= */
+    .diagram-card {
+      margin: 26px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .diagram-head {
+      padding: 13px 22px;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .diagram-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .diagram-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .diagram-body {
+      padding: 20px 22px;
+      overflow-x: auto;
+    }
+
+    .diagram-body svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      min-width: 680px;
+    }
+
+    /* =========================================================================
+       Clean Hairline Feature Grid
+       ========================================================================= */
+    .feature-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin: 22px 0 28px;
+    }
+
+    .feature-col {
+      padding: 20px 20px 20px 0;
+    }
+
+    .feature-col + .feature-col {
+      padding-left: 20px;
+      border-left: 1px solid var(--border-soft);
+    }
+
+    .feature-col:last-child {
+      padding-right: 0;
+    }
+
+    .feature-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .feature-title {
+      font-size: 15px;
+      font-weight: 620;
+      color: var(--ink);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .feature-desc {
+      font-size: 13.8px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    /* =========================================================================
+       Compact Tables
+       ========================================================================= */
+    .matrix-card {
+      margin: 24px 0 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .matrix-head {
+      padding: 13px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .matrix-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.1px;
+      line-height: 1.5;
+    }
+
+    .matrix-table th {
+      text-align: left;
+      padding: 10px 10px;
+      font-size: 12px;
+      font-weight: 560;
+      color: var(--ink-secondary);
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .matrix-table th.num,
+    .matrix-table td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .matrix-table td {
+      padding: 11px 10px;
+      color: var(--ink-body);
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .matrix-table tr.row-highlight td {
+      background: rgba(239, 244, 255, 0.48);
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-size: 11.5px;
+      line-height: 1.35;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 550;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      margin-left: 6px;
+    }
+
+    .status-pill.accent {
+      background: var(--accent-tint);
+      color: var(--accent);
+    }
+
+    /* =========================================================================
+       Interactive Sample Video Showcase Tabs & 3-Column Grid
+       ========================================================================= */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 560;
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
+    }
+
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .tab-btn.active .tab-count {
+      color: var(--accent);
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .tab-pane-note {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      margin-bottom: 16px;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .sample-card {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sample-card:hover {
+      border-color: #c5cbd6;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(17, 19, 24, 0.05);
+    }
+
+    .sample-thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .sample-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: transform 0.28s ease;
+    }
+
+    .sample-card:hover .sample-thumb img {
+      transform: scale(1.025);
+    }
+
+    .score-badge {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(17, 19, 24, 0.80);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+
+    .play-pill {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(17, 19, 24, 0.72);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .sample-card:hover .play-pill {
+      background: var(--accent);
+      transform: scale(1.06);
+    }
+
+    .sample-body {
+      padding: 13px 15px 15px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .sample-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .sample-title {
+      font-size: 14.3px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .sample-cat {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sample-desc {
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      line-height: 1.58;
+      margin-bottom: 10px;
+      flex: 1;
+    }
+
+    .sample-meta {
+      font-family: var(--font-mono);
+      font-size: 11.2px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* =========================================================================
+       Same-Prompt Multi-Artifact Comparison Groups
+       ========================================================================= */
+    .compare-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .compare-group {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .compare-head {
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .compare-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .compare-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compare-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .compare-cat {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .compare-prompt {
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .compare-body {
+      padding: 18px;
+    }
+
+    /* =========================================================================
+       Video Lightbox Modal
+       ========================================================================= */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 17, 22, 0.76);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-panel {
+      width: min(1100px, 100%);
+      background: #111318;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-head {
+      padding: 13px 18px;
+      background: #161920;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: #f3f4f6;
+    }
+
+    .lightbox-info {
+      min-width: 0;
+    }
+
+    .lightbox-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .lightbox-badge {
+      font-size: 11.5px;
+      color: #93c5fd;
+      font-family: var(--font-mono);
+    }
+
+    .lightbox-desc {
+      font-size: 12.5px;
+      color: #9ca3af;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .lb-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e5e7eb;
+      font-family: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.14s ease;
+    }
+
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .lightbox-stage {
+      background: #0b0d10;
+      aspect-ratio: 16 / 10;
+      max-height: 76vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      outline: none;
+    }
+
+    /* =========================================================================
+       Mobile Top Navigation & Responsive Breakpoints
+       ========================================================================= */
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: none;
+      }
+      .sheet-wrap {
+        padding: 0;
+      }
+      .sheet {
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        min-height: 100vh;
+      }
+      .sheet-bar {
+        border-radius: 0;
+        padding: 0 18px;
+      }
+      .expand-btn {
+        display: none !important;
+      }
+      .mobile-nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--border-soft);
+        background: var(--surface);
+      }
+      .mobile-nav a {
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+        padding: 5px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+      .mobile-nav a.active {
+        background: var(--sidebar-active);
+        color: var(--ink);
+        font-weight: 550;
+      }
+      .doc-canvas {
+        padding: 36px 20px 72px;
+      }
+      .hero-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .feature-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .feature-col {
+        padding: 16px 0 !important;
+        border-left: none !important;
+        border-bottom: 1px solid var(--border-soft);
+      }
+      .feature-col:last-child {
+        border-bottom: none;
+      }
+      .sample-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .sample-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace" id="workspace">
+    <!-- ===================================================================
+         Antigravity Quiet Left Sidebar (Exact R Brand Mark)
+         =================================================================== -->
+    <aside class="sidebar" aria-label="文档导航">
+      <div>
+        <div class="sidebar-top">
+          <a href="#overview" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7.2" fill="#FFFFFF" stroke="#111318" stroke-width="2.3"/>
+              <path d="M16.3 17.2L21.3 22.6" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11" stroke="#111318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>产物质量自动评估</span>
+          </a>
+          <button class="icon-btn" id="collapseBtn" title="收起目录" aria-label="收起目录">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="sidebarNav">
+          <div>
+            <div class="nav-group-label">概览</div>
+            <ul class="nav-list">
+              <li><a href="#overview" class="nav-link active">方法概览</a></li>
+            </ul>
+          </div>
+          <div>
+            <div class="nav-group-label">核心方法与实验</div>
+            <ul class="nav-list">
+              <li><a href="#method" class="nav-link">01 · 核心评估方法</a></li>
+              <li><a href="#alignment" class="nav-link">02 · 人类对齐实验</a></li>
+              <li><a href="#opensource" class="nav-link">03 · 开源模型自蒸馏</a></li>
+              <li><a href="#sameprompt" class="nav-link">04 · 评测集样例展示</a></li>
+              <li><a href="#showcase" class="nav-link">05 · 训练集样例展示</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         Pure White Main Sheet
+         =================================================================== -->
+    <div class="sheet-wrap">
+      <main class="sheet">
+        <header class="sheet-bar">
+          <div class="sheet-bar-left">
+            <button class="icon-btn expand-btn" id="expandBtn" title="展开目录" aria-label="展开目录">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+            </button>
+            <div class="breadcrumb">
+              <strong>WebDev 产物质量自动评估方法</strong><span class="sep">/</span><span id="crumbCurrent">方法概览</span>
+            </div>
+          </div>
+        </header>
+
+        <nav class="mobile-nav" id="mobileNav" aria-label="移动端章节导航">
+          <a href="#overview" class="active">方法概览</a>
+          <a href="#method">01 核心评估方法</a>
+          <a href="#alignment">02 人类对齐实验</a>
+          <a href="#opensource">03 开源模型自蒸馏</a>
+          <a href="#sameprompt">04 评测集样例展示</a>
+          <a href="#showcase">05 训练集样例展示</a>
+        </nav>
+
+        <div class="doc-canvas">
+          <!-- ===============================================================
+               0. 方法概览 (Hero + 4 Key Human-Alignment Metrics + Unified Fig 0)
+               =============================================================== -->
+          <section id="overview">
+            <div class="prose">
+              <h1 class="hero-title">WebDev 产物质量自动评估方法</h1>
+              <p class="hero-lead">
+                开放式网页开发任务没有唯一参考真值，固定断言脚本易误杀合法设计，静态截图又无法识别“外观完整但交互未生效”的页面。本方法通过<strong>无源码多规划共识评分细则</strong>与<strong>两阶段物理隔离浏览器交互盲评</strong>，仅凭题目需求即可对任意网页产物独立输出高区分度的 <code>0–100</code> 连续质量分。
+              </p>
+            </div>
+
+            <div class="hero-metrics" aria-label="核心人类对齐指标概览">
+              <div>
+                <div class="metric-val accent">79.90%</div>
+                <div class="metric-label">597 场人类盲测胜负一致率（主集 80.99%）</div>
+              </div>
+              <div>
+                <div class="metric-val accent">90.04%</div>
+                <div class="metric-label">主力模型榜单成对顺序一致率（231 组配对）</div>
+              </div>
+              <div>
+                <div class="metric-val accent">0.944</div>
+                <div class="metric-label">模型排行榜与人类 Elo 等级相关（Spearman ρ）</div>
+              </div>
+              <div>
+                <div class="metric-val accent">95.9%</div>
+                <div class="metric-label">高分差对决（|ΔS| ≥ 30）人类偏好一致率</div>
+              </div>
+            </div>
+
+            <div class="wide">
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <div class="head-with-tip">
+                    <span class="diagram-title">图 0 · 开放式网页产物无参考自动评估整体架构</span>
+                    <button type="button" class="tip-btn" data-tip="tip-fig0" aria-expanded="false" aria-label="查看架构说明" title="查看架构说明">?</button>
+                  </div>
+                  <span class="diagram-meta">单产物点式评估 · 源码与裁判物理隔离</span>
+                </div>
+                <div class="tip-drawer" id="tip-fig0">
+                  评估流程由三个物理隔离环节组成：阶段 0 针对每道题目离线生成一次共识评分细则并跨所有候选产物复用；阶段 1 在真实无头浏览器中拉起页面并执行多轮功能交互；阶段 2 在完全不接触待测源码的独立会话中依据视觉时序证据逐项核验并由确定性公式合成 0–100 质量分。
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 248" aria-label="开放式 WebDev 产物无参考自动评估整体架构图">
+                    <defs>
+                      <marker id="arr0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Stage 0 Wide Box (580px wide so all text stays strictly inside with generous padding) -->
+                    <rect x="150" y="12" width="580" height="58" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="440" y="35" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2563eb">阶段 0 · 题目级多规划共识评分细则（每题生成 1 次，跨候选产物复用）</text>
+                    <text x="440" y="55" text-anchor="middle" font-size="11.2" fill="#272b33">无源码多路独立盲规划 → 求交集锁核心底线 · 求分歧定等价边界与工艺梯度</text>
+
+                    <!-- Left Inputs -->
+                    <rect x="14" y="96" width="152" height="138" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="90" y="118" text-anchor="middle" font-size="12" font-weight="580" fill="#111318">评测输入</text>
+                    <rect x="26" y="130" width="128" height="42" rx="6" fill="#ffffff" stroke="#e2e5ec"/>
+                    <text x="90" y="149" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">开放式题目需求</text>
+                    <text x="90" y="164" text-anchor="middle" font-size="10.3" fill="#8b929e">无唯一标准答案</text>
+                    <rect x="26" y="180" width="128" height="42" rx="6" fill="#ffffff" stroke="#e2e5ec"/>
+                    <text x="90" y="199" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">单个待测网页产物</text>
+                    <text x="90" y="214" text-anchor="middle" font-size="10.3" fill="#8b929e">静态页面 / 全栈应用</text>
+
+                    <!-- Center Two-Stage Isolated Engine -->
+                    <rect x="196" y="96" width="488" height="138" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="440" y="118" text-anchor="middle" font-size="12.2" font-weight="580" fill="#111318">两阶段物理隔离交互评估引擎</text>
+
+                    <rect x="212" y="130" width="214" height="90" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="319" y="152" text-anchor="middle" font-size="12" font-weight="600" fill="#2563eb">阶段 1 · 浏览器交互取证</text>
+                    <text x="319" y="172" text-anchor="middle" font-size="11" fill="#272b33">真实部署 + 多轮功能点击</text>
+                    <text x="319" y="190" text-anchor="middle" font-size="11" fill="#272b33">采集首屏原图与零等待录屏</text>
+                    <text x="319" y="208" text-anchor="middle" font-size="10.4" fill="#5c6470">输出纯净多模态证据包</text>
+
+                    <line x1="440" y1="128" x2="440" y2="222" stroke="#93c5fd" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+                    <rect x="454" y="130" width="214" height="90" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="561" y="152" text-anchor="middle" font-size="12" font-weight="600" fill="#2563eb">阶段 2 · 无源码盲评计分</text>
+                    <text x="561" y="172" text-anchor="middle" font-size="11" fill="#272b33">前置首屏与几何排版初评</text>
+                    <text x="561" y="190" text-anchor="middle" font-size="11" fill="#272b33">逐项核验门槛、核心与工艺</text>
+                    <text x="561" y="208" text-anchor="middle" font-size="10.4" fill="#5c6470">贝叶斯平滑与软门控合成</text>
+
+                    <!-- Right Outputs -->
+                    <rect x="714" y="96" width="152" height="138" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="790" y="118" text-anchor="middle" font-size="12" font-weight="580" fill="#111318">0–100 连续质量分</text>
+                    <rect x="726" y="130" width="128" height="42" rx="6" fill="#ffffff" stroke="#e2e5ec"/>
+                    <text x="790" y="149" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">模型能力排行榜</text>
+                    <text x="790" y="164" text-anchor="middle" font-size="10.3" fill="#8b929e">校准分与 Elo 排序</text>
+                    <rect x="726" y="180" width="128" height="42" rx="6" fill="#ffffff" stroke="#e2e5ec"/>
+                    <text x="790" y="199" text-anchor="middle" font-size="11.5" font-weight="560" fill="#111318">数据筛选与强化学习</text>
+                    <text x="790" y="214" text-anchor="middle" font-size="10.3" fill="#8b929e">拒绝采样与奖励信号</text>
+
+                    <!-- Arrows -->
+                    <line x1="319" y1="70" x2="319" y2="93" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+                    <line x1="561" y1="70" x2="561" y2="93" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+                    <line x1="166" y1="165" x2="193" y2="165" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr0)"/>
+                    <line x1="426" y1="175" x2="451" y2="175" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr0b)"/>
+                    <line x1="684" y1="165" x2="711" y2="165" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr0)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               1. 核心评估方法 (Unified: Multi-Plan Consensus Rubric + 2-Stage Isolation)
+               =============================================================== -->
+          <section id="method">
+            <div class="prose">
+              <h2>核心评估方法：多规划共识细则与两阶段物理隔离盲评</h2>
+              <p class="section-intro">
+                整套评估方法围绕“先定客观包容的标尺、再做不看源码的实测盲评”构建：先由多路独立盲规划蒸馏题目级评分细则，再将真实浏览器交互取证与多模态判分彻底物理隔离。
+              </p>
+
+              <div class="feature-grid-3">
+                <div class="feature-col">
+                  <div class="feature-num">01</div>
+                  <div class="feature-title">多规划交集与分歧造细则</div>
+                  <p class="feature-desc">
+                    不看任何待测产物，多路模型独立设计实现方案：求<strong>交集</strong>锁定不可缺失的门槛项与核心功能；求<strong>分歧</strong>界定合法等价路线边界并提炼高阶工艺加分项。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">02</div>
+                  <div class="feature-title">真实浏览器门控交互取证</div>
+                  <p class="feature-desc">
+                    自动部署静态或全栈产物，驱动无头浏览器执行点击、输入、拖拽等交互，仅在页面响应窗口录制零思考空白的高清操作视频与运行时报错。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">03</div>
+                  <div class="feature-title">源码隔离全局初评与计分</div>
+                  <p class="feature-desc">
+                    裁判完全不接触源码，先对首屏饱满度、几何排版、视觉质感、交互生效度做细粒度初评，再核验题目细则并经经验贝叶斯与软门控公式输出总分。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="wide">
+              <!-- 图 1：多规划共识细则 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <div class="head-with-tip">
+                    <span class="diagram-title">图 1 · 题目级多规划共识评分细则蒸馏原理</span>
+                    <button type="button" class="tip-btn" data-tip="tip-fig1" aria-expanded="false" aria-label="查看细则结构说明" title="查看细则结构说明">?</button>
+                  </div>
+                  <span class="diagram-meta">每题仅出题 1 次 · 兼顾核心底线与多样化设计包容度</span>
+                </div>
+                <div class="tip-drawer" id="tip-fig1">
+                  单一模型直接列评分点容易把自身偏好的特定布局当成唯一标准。多路独立盲规划后，所有方案不约而同包含的要素即为必做底线（门槛项与核心项），而不同方案间的合理路线差异（如侧栏或顶栏、SVG 或 Canvas）被显式写入等价实现白名单，避免误杀多样化设计。
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 214" aria-label="多规划共识评分细则生成流程图">
+                    <defs>
+                      <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr1b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <rect x="14" y="64" width="146" height="86" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="87" y="96" text-anchor="middle" font-size="12.2" font-weight="580" fill="#111318">开放式题目需求</text>
+                    <text x="87" y="116" text-anchor="middle" font-size="10.8" fill="#5c6470">全程隔离待测源码</text>
+                    <text x="87" y="134" text-anchor="middle" font-size="10.5" fill="#8b929e">每题离线生成 1 次</text>
+
+                    <rect x="202" y="16" width="184" height="50" rx="7" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="294" y="38" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">独立盲规划方案 A</text>
+                    <text x="294" y="55" text-anchor="middle" font-size="10.5" fill="#5c6470">架构与核心状态流转</text>
+
+                    <rect x="202" y="82" width="184" height="50" rx="7" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="294" y="104" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">独立盲规划方案 B</text>
+                    <text x="294" y="121" text-anchor="middle" font-size="10.5" fill="#5c6470">异构版式与交互路径</text>
+
+                    <rect x="202" y="148" width="184" height="50" rx="7" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="294" y="170" text-anchor="middle" font-size="11.8" font-weight="570" fill="#111318">独立盲规划方案 C</text>
+                    <text x="294" y="187" text-anchor="middle" font-size="10.5" fill="#5c6470">视觉层次与边界处理</text>
+
+                    <rect x="430" y="22" width="234" height="170" rx="10" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                    <text x="547" y="47" text-anchor="middle" font-size="12.4" font-weight="600" fill="#2563eb">交集与分歧双路蒸馏合成</text>
+
+                    <rect x="446" y="60" width="202" height="54" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="547" y="82" text-anchor="middle" font-size="11.5" font-weight="580" fill="#111318">求多路交集 → 锁定必做底线</text>
+                    <text x="547" y="100" text-anchor="middle" font-size="10.6" fill="#5c6470">门槛存活项 + 核心功能项</text>
+
+                    <rect x="446" y="124" width="202" height="54" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="547" y="146" text-anchor="middle" font-size="11.5" font-weight="580" fill="#111318">求多路分歧 → 包容与区分度</text>
+                    <text x="547" y="164" text-anchor="middle" font-size="10.6" fill="#5c6470">等价路线白名单 + 高阶工艺项</text>
+
+                    <rect x="706" y="28" width="160" height="158" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="786" y="53" text-anchor="middle" font-size="12.2" font-weight="600" fill="#111318">结构化评分细则</text>
+                    <text x="786" y="79" text-anchor="middle" font-size="11" fill="#272b33">· 门槛项 &amp; 核心必做项</text>
+                    <text x="786" y="101" text-anchor="middle" font-size="11" fill="#272b33">· 等价实现容错白名单</text>
+                    <text x="786" y="123" text-anchor="middle" font-size="11" fill="#272b33">· 高阶工艺加分项</text>
+                    <text x="786" y="145" text-anchor="middle" font-size="11" fill="#272b33">· 浏览器交互测试计划</text>
+                    <text x="786" y="169" text-anchor="middle" font-size="10.5" font-weight="560" fill="#2563eb">跨全部待测产物复用</text>
+
+                    <path d="M 160 107 L 180 107 L 180 41 L 199 41" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr1)"/>
+                    <line x1="160" y1="107" x2="199" y2="107" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr1)"/>
+                    <path d="M 160 107 L 180 107 L 180 173 L 199 173" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr1)"/>
+
+                    <path d="M 386 41 L 408 41 L 408 107 L 427 107" fill="none" stroke="#2563eb" stroke-width="1.3"/>
+                    <line x1="386" y1="107" x2="427" y2="107" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr1b)"/>
+                    <path d="M 386 173 L 408 173 L 408 107" fill="none" stroke="#2563eb" stroke-width="1.3"/>
+                    <line x1="664" y1="107" x2="703" y2="107" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr1b)"/>
+                  </svg>
+                </div>
+              </figure>
+
+              <!-- 图 2：两阶段物理隔离盲评 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <div class="head-with-tip">
+                    <span class="diagram-title">图 2 · 浏览器交互取证与多模态盲评两阶段物理隔离流水线</span>
+                    <button type="button" class="tip-btn" data-tip="tip-fig2" aria-expanded="false" aria-label="查看隔离与计分机制" title="查看隔离与计分机制">?</button>
+                  </div>
+                  <span class="diagram-meta">阻断源码幻觉与单会话自评宽容 · 正常产物假零分率 0%</span>
+                </div>
+                <div class="tip-drawer" id="tip-fig2">
+                  若同一上下文边操作页面边打分，长会话会产生自我合理化高分偏见；若裁判可读源码，则易受未生效的复杂代码干扰。物理隔离后，阶段 2 仅凭阶段 1 落盘的首屏原图、操作前后关键帧、视频动态帧与报错摘要逐项盲评，最后由经验贝叶斯平滑与门槛/排版/缺陷三路软门控确定性算出总分。
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 236" aria-label="两阶段物理隔离评估流水线图">
+                    <defs>
+                      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr2b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Stage 1 -->
+                    <rect x="14" y="14" width="384" height="208" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="206" y="38" text-anchor="middle" font-size="12.5" font-weight="600" fill="#111318">阶段 1 · 真实浏览器交互取证（Explorer）</text>
+
+                    <rect x="30" y="54" width="352" height="64" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="206" y="77" text-anchor="middle" font-size="11.8" font-weight="580" fill="#2563eb">自动部署服务 + 多轮真实功能操作</text>
+                    <text x="206" y="98" text-anchor="middle" font-size="10.9" fill="#272b33">点击 / 输入 / 拖拽 / 上传 · 过滤模型思考等待空白帧</text>
+
+                    <rect x="30" y="138" width="352" height="66" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="206" y="162" text-anchor="middle" font-size="11.6" font-weight="580" fill="#111318">无源码纯净多模态证据包</text>
+                    <text x="206" y="183" text-anchor="middle" font-size="10.8" fill="#5c6470">1280×800 首屏原图 + 交互录屏与关键帧 + 控制台报错</text>
+
+                    <!-- Physical Isolation Divider -->
+                    <line x1="428" y1="14" x2="428" y2="222" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>
+                    <rect x="396" y="24" width="64" height="24" rx="12" fill="#eff4ff" stroke="#2563eb" stroke-width="1"/>
+                    <text x="428" y="40" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2563eb">物理隔离</text>
+
+                    <!-- Stage 2 -->
+                    <rect x="458" y="14" width="408" height="208" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="662" y="38" text-anchor="middle" font-size="12.5" font-weight="600" fill="#111318">阶段 2 · 多模态隔离盲评与公式计分（Judge）</text>
+
+                    <rect x="474" y="54" width="376" height="64" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="662" y="77" text-anchor="middle" font-size="11.8" font-weight="580" fill="#2563eb">前置四维全局质量初评 + 题目细则逐条核验</text>
+                    <text x="662" y="98" text-anchor="middle" font-size="10.9" fill="#272b33">0–10 评首屏 / 排版 / 视觉 / 交互 · 逐项核验门槛、核心与工艺</text>
+
+                    <rect x="474" y="138" width="376" height="66" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="662" y="162" text-anchor="middle" font-size="11.6" font-weight="580" fill="#111318">经验贝叶斯工艺平滑 × 三路软门控 → 0–100 总分</text>
+                    <text x="662" y="183" text-anchor="middle" font-size="10.8" fill="#5c6470">Score = 100 · Base · G_mult(门槛) · R_mult(排版) · P_mult(缺陷)</text>
+
+                    <!-- Connectors -->
+                    <line x1="206" y1="118" x2="206" y2="135" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr2)"/>
+                    <path d="M 382 171 L 414 171 L 414 86 L 471 86" fill="none" stroke="#2563eb" stroke-width="1.4" stroke-linejoin="round" marker-end="url(#arr2b)"/>
+                    <line x1="662" y1="118" x2="662" y2="135" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr2)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               2. 人类对齐实验 (Concise Final Scheme Only — Zero Version History)
+               =============================================================== -->
+          <section id="alignment">
+            <div class="prose">
+              <h2>人类对齐实验：597 场盲测胜负与主力模型排行榜一致性</h2>
+              <p class="section-intro">
+                在涵盖 50 道真实网页开发需求、38 个模型共 409 个产物、597 场人类盲测分胜负对决的基准上，本方法在单场胜负判别与模型整体榜单排序上均与人类偏好高度对齐。
+              </p>
+            </div>
+
+            <div class="wide">
+              <!-- 图 3：双联核心实验可视化 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <div class="head-with-tip">
+                    <span class="diagram-title">图 3 · 评估分差置信度校准曲线与主力模型排行榜梯队分布</span>
+                    <button type="button" class="tip-btn" data-tip="tip-fig3" aria-expanded="false" aria-label="查看统计口径" title="查看统计口径">?</button>
+                  </div>
+                  <span class="diagram-meta">50 题 · 409 产物 · 597 场人类盲测对决（平局严格计错）</span>
+                </div>
+                <div class="tip-drawer" id="tip-fig3">
+                  左图展示两产物评估分差 |ΔS| 越大，与人类盲测投票的一致率单调递增至 95.9%，证明连续分值具备良好的置信度校准特性；右图展示在参评产物不少于 5 个的 22 个主力模型上，题目校准分从一线旗舰模型（78.5 分）至小尺寸弱模型（4.0 分）拉开超过 74 分的清晰梯度。
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 236" aria-label="分差校准曲线与模型排行榜梯队得分分布图">
+                    <!-- Panel A: Score Gap vs Human Agreement -->
+                    <rect x="12" y="12" width="420" height="212" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="32" y="38" font-size="12.4" font-weight="600" fill="#111318">A · 评估分差 |ΔS| 与人类盲测投票一致率校准</text>
+
+                    <text x="32" y="68" font-size="11" fill="#5c6470">|ΔS| &gt; 0 分（全量对决，0 平局）</text>
+                    <rect x="32" y="75" width="248" height="11" rx="3" fill="#93c5fd"/>
+                    <text x="288" y="85" font-size="11" font-weight="600" font-family="monospace" fill="#272b33">79.9%</text>
+
+                    <text x="32" y="106" font-size="11" fill="#5c6470">|ΔS| ≥ 5 分（覆盖 76% 对决）</text>
+                    <rect x="32" y="113" width="274" height="11" rx="3" fill="#60a5fa"/>
+                    <text x="314" y="123" font-size="11" font-weight="600" font-family="monospace" fill="#272b33">88.1%</text>
+
+                    <text x="32" y="144" font-size="11" fill="#5c6470">|ΔS| ≥ 10 分（覆盖 64% 对决）</text>
+                    <rect x="32" y="151" width="286" height="11" rx="3" fill="#3b82f6"/>
+                    <text x="326" y="161" font-size="11" font-weight="600" font-family="monospace" fill="#272b33">91.7%</text>
+
+                    <text x="32" y="182" font-size="11" font-weight="570" fill="#111318">|ΔS| ≥ 30 分（高置信筛选区间）</text>
+                    <rect x="32" y="189" width="300" height="11" rx="3" fill="#2563eb"/>
+                    <text x="340" y="199" font-size="11" font-weight="650" font-family="monospace" fill="#2563eb">95.9%</text>
+
+                    <!-- Panel B: Model Leaderboard Gradient -->
+                    <rect x="448" y="12" width="420" height="212" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="468" y="38" font-size="12.4" font-weight="600" fill="#111318">B · 22 个主力模型校准分梯队跨度（0–100 分）</text>
+
+                    <text x="468" y="68" font-size="11" font-weight="570" fill="#111318">第一梯队 · 顶尖旗舰模型（Top 1–3）</text>
+                    <rect x="468" y="75" width="282" height="11" rx="3" fill="#2563eb"/>
+                    <text x="758" y="85" font-size="11" font-weight="650" font-family="monospace" fill="#2563eb">66.0–78.5</text>
+
+                    <text x="468" y="106" font-size="11" fill="#272b33">第二梯队 · 主力旗舰与高阶开源（Top 4–9）</text>
+                    <rect x="468" y="113" width="228" height="11" rx="3" fill="#60a5fa"/>
+                    <text x="704" y="123" font-size="11" font-family="monospace" fill="#272b33">57.0–65.2</text>
+
+                    <text x="468" y="144" font-size="11" fill="#5c6470">第三梯队 · 中等规模开源基座（Top 10–15）</text>
+                    <rect x="468" y="151" width="166" height="11" rx="3" fill="#94a3b8"/>
+                    <text x="642" y="161" font-size="11" font-family="monospace" fill="#5c6470">39.1–56.1</text>
+
+                    <text x="468" y="182" font-size="11" fill="#5c6470">第四梯队 · 早期与小尺寸弱模型（Top 16–22）</text>
+                    <rect x="468" y="189" width="68" height="11" rx="3" fill="#cbd5e1"/>
+                    <text x="544" y="199" font-size="11" font-family="monospace" fill="#5c6470">4.0–23.9</text>
+                  </svg>
+                </div>
+              </figure>
+
+              <!-- 表 1：极简 2 行核心对比表 -->
+              <div class="matrix-card">
+                <div class="matrix-head">
+                  <div class="head-with-tip">
+                    <span class="matrix-title">表 1 · 人类盲测胜负一致率与模型排行榜排序对齐指标对比</span>
+                    <button type="button" class="tip-btn" data-tip="tip-tbl1" aria-expanded="false" aria-label="查看指标说明" title="查看指标说明">?</button>
+                  </div>
+                </div>
+                <div class="tip-drawer" id="tip-tbl1">
+                  对比基线采用人机协同设计的检查清单评分细则进行自动评估。胜负一致率在全量 597 场及主评测集 547 场人类盲测分胜负对决上计算（同分平局与缺失严格计错）；模型榜单排序匹配指标在同批 597 场对决的 22 个主力模型（231 组配对）上基于对决等级分计算，在更大规模的 1,011 场人类盲测投票榜单（19 个公共主力模型、171 组配对）上本方法亦达 88.89% 顺序一致率（Spearman ρ = 0.9123，高于人机协同细则基线的 83.04% / 0.8228）。
+                </div>
+                <div class="matrix-scroll">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th>评估方法</th>
+                        <th class="num">597 场一致率</th>
+                        <th class="num">主集 547 场</th>
+                        <th class="num">平局率</th>
+                        <th class="num">榜单顺序一致率</th>
+                        <th class="num">Spearman ρ</th>
+                        <th class="num">Kendall τ</th>
+                        <th class="num">Pearson r</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>人机协同设计评分细则</strong></td>
+                        <td class="num">70.85% (423/597)</td>
+                        <td class="num">74.77% (409/547)</td>
+                        <td class="num">10.39%</td>
+                        <td class="num">83.04%</td>
+                        <td class="num">0.8228</td>
+                        <td class="num">0.6608</td>
+                        <td class="num">0.8247</td>
+                      </tr>
+                      <tr class="row-highlight">
+                        <td><strong>本方法</strong> <span class="status-pill accent">多规划细则 + 隔离盲评</span></td>
+                        <td class="num"><strong>79.90%</strong> (477/597)</td>
+                        <td class="num"><strong>80.99%</strong> (443/547)</td>
+                        <td class="num"><strong>0.00%</strong></td>
+                        <td class="num"><strong>90.04%</strong></td>
+                        <td class="num"><strong>0.9435</strong></td>
+                        <td class="num"><strong>0.8009</strong></td>
+                        <td class="num"><strong>0.9348</strong></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               3. 开源模型自蒸馏 (Standalone Chapter for Open-Source Self-Distillation)
+               =============================================================== -->
+          <section id="opensource">
+            <div class="prose">
+              <h2>开源模型自蒸馏：三次独立采样与大规模数据筛选</h2>
+              <p class="section-intro">
+                面向万级训练数据拒绝采样与强化学习奖励计算，将评分细则生成替换为<strong>单一开源模型在原生简洁提示词下三次高温独立采样 + 低温综合自蒸馏</strong>，无需任何闭源模型接口即可无损复现强模型细则的判别力。
+              </p>
+            </div>
+
+            <div class="wide">
+              <!-- 图 4：单一开源模型三次采样自蒸馏流程 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <div class="head-with-tip">
+                    <span class="diagram-title">图 4 · 单一开源模型三次高温独立采样自蒸馏评分细则流程</span>
+                    <button type="button" class="tip-btn" data-tip="tip-fig4" aria-expanded="false" aria-label="查看采样设计说明" title="查看采样设计说明">?</button>
+                  </div>
+                  <span class="diagram-meta">100% 纯开源零闭源依赖 · 单题细则仅 1.4 万词元</span>
+                </div>
+                <div class="tip-drawer" id="tip-fig4">
+                  受控消融表明，保持原生简洁提示词在温度 0.85 下独立采样 3 次，效果显著优于人为附加复杂角色设定（后者会使细则字数膨胀 49%、过度绑定特定实现细节，导致准确率反而下降 7.3 个百分点）。409 个产物的纯开源连续分与闭源强模型细则皮尔逊相关性高达 r = 0.9768。
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 210" aria-label="单一开源模型三次独立采样自蒸馏评分细则流程图">
+                    <defs>
+                      <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr4b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <rect x="14" y="60" width="152" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="90" y="92" text-anchor="middle" font-size="12.1" font-weight="580" fill="#111318">海量训练题库需求</text>
+                    <text x="90" y="113" text-anchor="middle" font-size="10.8" fill="#2563eb">原生简洁规划提示词</text>
+                    <text x="90" y="132" text-anchor="middle" font-size="10.4" fill="#8b929e">防过度细化误伤</text>
+
+                    <rect x="206" y="14" width="186" height="50" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.1"/>
+                    <text x="299" y="36" text-anchor="middle" font-size="11.6" font-weight="580" fill="#2563eb">开源模型独立采样 #1</text>
+                    <text x="299" y="53" text-anchor="middle" font-size="10.5" fill="#272b33">温度 T = 0.85 · 方案草案 1</text>
+
+                    <rect x="206" y="80" width="186" height="50" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.1"/>
+                    <text x="299" y="102" text-anchor="middle" font-size="11.6" font-weight="580" fill="#2563eb">开源模型独立采样 #2</text>
+                    <text x="299" y="119" text-anchor="middle" font-size="10.5" fill="#272b33">温度 T = 0.85 · 自然多样性方案 2</text>
+
+                    <rect x="206" y="146" width="186" height="50" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.1"/>
+                    <text x="299" y="168" text-anchor="middle" font-size="11.6" font-weight="580" fill="#2563eb">开源模型独立采样 #3</text>
+                    <text x="299" y="185" text-anchor="middle" font-size="10.5" fill="#272b33">温度 T = 0.85 · 互补实现方案 3</text>
+
+                    <rect x="434" y="32" width="226" height="146" rx="10" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                    <text x="547" y="58" text-anchor="middle" font-size="12.2" font-weight="600" fill="#2563eb">同一开源模型低温综合（T = 0.2）</text>
+                    <text x="547" y="82" text-anchor="middle" font-size="11" fill="#272b33">同样提取交集底线与分歧容错边界</text>
+                    <rect x="452" y="98" width="190" height="62" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="547" y="122" text-anchor="middle" font-size="11.3" font-weight="580" fill="#111318">全链路零闭源接口依赖</text>
+                    <text x="547" y="142" text-anchor="middle" font-size="10.5" fill="#5c6470">与闭源强模型细则分值相关 r = 0.977</text>
+
+                    <rect x="702" y="32" width="164" height="146" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="784" y="58" text-anchor="middle" font-size="12.1" font-weight="600" fill="#111318">规模化评测与筛数</text>
+                    <text x="784" y="84" text-anchor="middle" font-size="11" fill="#272b33">· 597 场一致率 79.56%</text>
+                    <text x="784" y="106" text-anchor="middle" font-size="11" fill="#272b33">· 单轮榜单一致率 92.21%</text>
+                    <text x="784" y="128" text-anchor="middle" font-size="11" fill="#272b33">· 强弱同题净拉分 +57.4</text>
+                    <text x="784" y="154" text-anchor="middle" font-size="10.5" font-weight="560" fill="#2563eb">支撑万级轨迹拒绝采样</text>
+
+                    <path d="M 166 105 L 185 105 L 185 39 L 203 39" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr4)"/>
+                    <line x1="166" y1="105" x2="203" y2="105" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr4)"/>
+                    <path d="M 166 105 L 185 105 L 185 171 L 203 171" fill="none" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr4)"/>
+
+                    <path d="M 392 39 L 413 39 L 413 105 L 431 105" fill="none" stroke="#2563eb" stroke-width="1.3"/>
+                    <line x1="392" y1="105" x2="431" y2="105" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr4b)"/>
+                    <path d="M 392 171 L 413 171 L 413 105" fill="none" stroke="#2563eb" stroke-width="1.3"/>
+                    <line x1="660" y1="105" x2="699" y2="105" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                  </svg>
+                </div>
+              </figure>
+
+              <!-- 表 2：极简 3 行开源自蒸馏与强弱区分度对比 -->
+              <div class="matrix-card">
+                <div class="matrix-head">
+                  <div class="head-with-tip">
+                    <span class="matrix-title">表 2 · 全链路纯开源自蒸馏准确率、成本效率与跨梯队模型分差检验</span>
+                    <button type="button" class="tip-btn" data-tip="tip-tbl2" aria-expanded="false" aria-label="查看开源自蒸馏与单双轮口径" title="查看开源自蒸馏与单双轮口径">?</button>
+                  </div>
+                </div>
+                <div class="tip-drawer" id="tip-tbl2">
+                  单轮探索三次评分将浏览器沙箱算力与总词元严格减半（单产物总消耗仅 11.1 万词元），而与双轮探索的 409 产物连续得分皮尔逊相关系数高达 r = 0.9928（卡 65 分拒绝采样阈值去留一致率达 95.5%）；在 34 道共同参评题目上，纯开源评估在一线强模型与弱模型间拉开 +57.37 分净分差（胜率 100%，Cohen's d = 3.05），且自部署评测模型自身（63.1 分，排第 6）无自评虚高偏置。
+                </div>
+                <div class="matrix-scroll">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th>运行配置</th>
+                        <th>细则生成来源</th>
+                        <th class="num">597 场一致率</th>
+                        <th class="num">主集 547 场</th>
+                        <th class="num">榜单一致率 (ρ)</th>
+                        <th class="num">强弱同题分差</th>
+                        <th class="num">单产物词元</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>闭源强模型细则</strong> <span class="status-pill">建榜基准</span></td>
+                        <td>3 路异构闭源强模型</td>
+                        <td class="num"><strong>79.90%</strong></td>
+                        <td class="num"><strong>80.99%</strong></td>
+                        <td class="num">90.04% (0.9435)</td>
+                        <td class="num">+58.1 分</td>
+                        <td class="num">13.2 万 + 闭源</td>
+                      </tr>
+                      <tr class="row-highlight">
+                        <td><strong>纯开源双轮配置</strong></td>
+                        <td>单开源模型 3 次采样</td>
+                        <td class="num">79.56%</td>
+                        <td class="num"><strong>80.99%</strong></td>
+                        <td class="num">88.31% (0.9153)</td>
+                        <td class="num">+57.2 分</td>
+                        <td class="num">20.8 万</td>
+                      </tr>
+                      <tr class="row-highlight">
+                        <td><strong>纯开源单轮配置</strong> <span class="status-pill accent">规模化筛数</span></td>
+                        <td>单开源模型 3 次采样</td>
+                        <td class="num">78.81%</td>
+                        <td class="num">79.89%</td>
+                        <td class="num"><strong>92.21% (0.9582)</strong></td>
+                        <td class="num"><strong>+57.4 分</strong></td>
+                        <td class="num"><strong>11.1 万</strong></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               4. 评测集样例展示 (5 Benchmark Prompts x 3 Artifacts)
+               =============================================================== -->
+          <section id="sameprompt">
+            <div class="prose">
+              <h2>评测集样例展示：同题不同产物对比</h2>
+              <p class="section-intro">
+                在人类盲测评测集中固定同一道题目与同一份共识评分细则，以下 5 组案例横向展示不同候选产物在同一评估口径下的得分差异（同题最大分差 48–78 分，排序均与人类盲测偏好一致）；点击卡片可在同题三个产物间切换播放交互录屏。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="tabs-bar" id="samePromptTabs" role="tablist" aria-label="按评测题目切换同题不同产物对比">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="p0">全球人口趋势报告<span class="tab-count">Δ 70.5 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="p1">俄罗斯方块游戏<span class="tab-count">Δ 77.9 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="p2">SVG 角色动画<span class="tab-count">Δ 69.8 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="p3">广东 3D 数据大屏<span class="tab-count">Δ 65.8 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="p4">三维剑阵交互<span class="tab-count">Δ 48.1 分</span></button>
+              </div>
+
+              <div id="samePromptList">
+                <div class="tab-pane active" data-pane="p0" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 1 · 全球人口结构与趋势杂志级报告</span>
+                          <span class="compare-cat">数据可视化</span>
+                        </div>
+                        <span class="status-pill accent">同题分差 70.5 分 · 与人类盲测一致</span>
+                      </div>
+                      <div class="compare-prompt">单文件 HTML 配合原生 SVG 图表呈现联合国 WPP 2024 人口总量、达峰预测、生育率、老龄化与中印趋势对比，支持悬停读数。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid">
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_8024502.webm"
+                        data-poster="media/p_8024502.jpg"
+                        data-title="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 A（评估得分 87.8 / 100）"
+                        data-cat="数据可视化 · 高分段"
+                        data-desc="暖纸杂志排版完整，6 组 SVG 图表用虚线区分历史与预测区间，鼠标悬停准星读数实时联动且零报错"
+                        data-tag="四维 9/8/9/8 · 核心 93% · 8 步实测"
+                        aria-label="播放 题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 A（评估得分 87.8 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_8024502.jpg" alt="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 A（评估得分 87.8 / 100）" loading="lazy" />
+                          <span class="score-badge">87.8</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 A</h3>
+                            <span class="sample-cat">高分段</span>
+                          </div>
+                          <p class="sample-desc">暖纸杂志排版完整，6 组 SVG 图表用虚线区分历史与预测区间，鼠标悬停准星读数实时联动且零报错</p>
+                          <div class="sample-meta">四维 9/8/9/8 · 核心 93% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_7914791.webm"
+                        data-poster="media/p_7914791.jpg"
+                        data-title="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 B（评估得分 66.2 / 100）"
+                        data-cat="数据可视化 · 中分段"
+                        data-desc="核心人口数据与表格切换正常，但图表指针悬停触发脚本异常报错，且未区分历史与预测区间样式"
+                        data-tag="四维 9/8/8/6 · 核心 82% · 8 步实测"
+                        aria-label="播放 题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 B（评估得分 66.2 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_7914791.jpg" alt="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 B（评估得分 66.2 / 100）" loading="lazy" />
+                          <span class="score-badge">66.2</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 B</h3>
+                            <span class="sample-cat">中分段</span>
+                          </div>
+                          <p class="sample-desc">核心人口数据与表格切换正常，但图表指针悬停触发脚本异常报错，且未区分历史与预测区间样式</p>
+                          <div class="sample-meta">四维 9/8/8/6 · 核心 82% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4601613.webm"
+                        data-poster="media/p_4601613.jpg"
+                        data-title="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 C（评估得分 17.3 / 100）"
+                        data-cat="数据可视化 · 低分段"
+                        data-desc="多张趋势图 Y 轴方向倒置、首屏主数字遭视口裁切，顶部筛选胶囊按钮点击无状态变化"
+                        data-tag="四维 6/3/6/4 · 核心 50% · 8 步实测"
+                        aria-label="播放 题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 C（评估得分 17.3 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4601613.jpg" alt="题目 1 · 全球人口结构与趋势杂志级报告 · 候选产物 C（评估得分 17.3 / 100）" loading="lazy" />
+                          <span class="score-badge">17.3</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 C</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">多张趋势图 Y 轴方向倒置、首屏主数字遭视口裁切，顶部筛选胶囊按钮点击无状态变化</p>
+                          <div class="sample-meta">四维 6/3/6/4 · 核心 50% · 8 步实测</div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="p1" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 2 · 俄罗斯方块网页游戏</span>
+                          <span class="compare-cat">2D 游戏</span>
+                        </div>
+                        <span class="status-pill accent">同题分差 77.9 分 · 与人类盲测一致</span>
+                      </div>
+                      <div class="compare-prompt">单文件实现 10×20 棋盘俄罗斯方块，支持移动、旋转、软硬降、落点虚影预瞄、Next-3 预览队列、单次暂存及暂停重开。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid">
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_8270312.webm"
+                        data-poster="media/p_8270312.jpg"
+                        data-title="题目 2 · 俄罗斯方块网页游戏 · 候选产物 A（评估得分 79.8 / 100）"
+                        data-cat="2D 游戏 · 高分段"
+                        data-desc="10×20 棋盘、落点虚影、Next-3 队列、单次暂存与硬降计分实测准确，暂停遮罩与重开运行零报错"
+                        data-tag="四维 8/9/8/8 · 核心 81% · 8 步实测"
+                        aria-label="播放 题目 2 · 俄罗斯方块网页游戏 · 候选产物 A（评估得分 79.8 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_8270312.jpg" alt="题目 2 · 俄罗斯方块网页游戏 · 候选产物 A（评估得分 79.8 / 100）" loading="lazy" />
+                          <span class="score-badge">79.8</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 A</h3>
+                            <span class="sample-cat">高分段</span>
+                          </div>
+                          <p class="sample-desc">10×20 棋盘、落点虚影、Next-3 队列、单次暂存与硬降计分实测准确，暂停遮罩与重开运行零报错</p>
+                          <div class="sample-meta">四维 8/9/8/8 · 核心 81% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4600934.webm"
+                        data-poster="media/p_4600934.jpg"
+                        data-title="题目 2 · 俄罗斯方块网页游戏 · 候选产物 B（评估得分 20.3 / 100）"
+                        data-cat="2D 游戏 · 低分段"
+                        data-desc="虽能下落与响应按键，但单元格缩放错误使下落方块变成 3×3 实心块，与底部 T 形预瞄虚影严重不符"
+                        data-tag="四维 7/2/6/4 · 核心 58% · 8 步实测"
+                        aria-label="播放 题目 2 · 俄罗斯方块网页游戏 · 候选产物 B（评估得分 20.3 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4600934.jpg" alt="题目 2 · 俄罗斯方块网页游戏 · 候选产物 B（评估得分 20.3 / 100）" loading="lazy" />
+                          <span class="score-badge">20.3</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 B</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">虽能下落与响应按键，但单元格缩放错误使下落方块变成 3×3 实心块，与底部 T 形预瞄虚影严重不符</p>
+                          <div class="sample-meta">四维 7/2/6/4 · 核心 58% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_7448653.webm"
+                        data-poster="media/p_7448653.jpg"
+                        data-title="题目 2 · 俄罗斯方块网页游戏 · 候选产物 C（评估得分 1.9 / 100）"
+                        data-cat="2D 游戏 · 低分段"
+                        data-desc="封面霓虹外观规整且无控制台报错，但开始按钮点击与按键均无响应，连续 8 步操作无法进入棋盘"
+                        data-tag="四维 5/5/6/1 · 核心 1% · 8 步实测"
+                        aria-label="播放 题目 2 · 俄罗斯方块网页游戏 · 候选产物 C（评估得分 1.9 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_7448653.jpg" alt="题目 2 · 俄罗斯方块网页游戏 · 候选产物 C（评估得分 1.9 / 100）" loading="lazy" />
+                          <span class="score-badge">1.9</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 C</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">封面霓虹外观规整且无控制台报错，但开始按钮点击与按键均无响应，连续 8 步操作无法进入棋盘</p>
+                          <div class="sample-meta">四维 5/5/6/1 · 核心 1% · 8 步实测</div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="p2" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 3 · 单文件 SVG 角色四重循环动画</span>
+                          <span class="compare-cat">SVG 矢量动画</span>
+                        </div>
+                        <span class="status-pill accent">同题分差 69.8 分 · 与人类盲测一致</span>
+                      </div>
+                      <div class="compare-prompt">单个内联 SVG 绘制单眼背带裤角色，同时运行闭眼眨眼、瞳孔左右扫视停顿、右臂挥手与身体上下起伏四组循环动画。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid">
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4534091.webm"
+                        data-poster="media/p_4534091.jpg"
+                        data-title="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 A（评估得分 81.6 / 100）"
+                        data-cat="SVG 矢量动画 · 高分段"
+                        data-desc="角色比例与金属护目镜层次细腻，闭眼眨眼、瞳孔扫视、右臂挥动与身体起伏四组循环同步自然无跳帧"
+                        data-tag="四维 8/9/8/9 · 核心 83% · 6 步实测"
+                        aria-label="播放 题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 A（评估得分 81.6 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4534091.jpg" alt="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 A（评估得分 81.6 / 100）" loading="lazy" />
+                          <span class="score-badge">81.6</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 A</h3>
+                            <span class="sample-cat">高分段</span>
+                          </div>
+                          <p class="sample-desc">角色比例与金属护目镜层次细腻，闭眼眨眼、瞳孔扫视、右臂挥动与身体起伏四组循环同步自然无跳帧</p>
+                          <div class="sample-meta">四维 8/9/8/9 · 核心 83% · 6 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_6940725.webm"
+                        data-poster="media/p_6940725.jpg"
+                        data-title="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 B（评估得分 62.6 / 100）"
+                        data-cat="SVG 矢量动画 · 中分段"
+                        data-desc="角色造型完整且四组动画同时运行，但手臂旋转幅度过大扫过腿部区域，瞳孔横向移动行程偏小"
+                        data-tag="四维 8/6/8/7 · 核心 70% · 6 步实测"
+                        aria-label="播放 题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 B（评估得分 62.6 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_6940725.jpg" alt="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 B（评估得分 62.6 / 100）" loading="lazy" />
+                          <span class="score-badge">62.6</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 B</h3>
+                            <span class="sample-cat">中分段</span>
+                          </div>
+                          <p class="sample-desc">角色造型完整且四组动画同时运行，但手臂旋转幅度过大扫过腿部区域，瞳孔横向移动行程偏小</p>
+                          <div class="sample-meta">四维 8/6/8/7 · 核心 70% · 6 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_6765079.webm"
+                        data-poster="media/p_6765079.jpg"
+                        data-title="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 C（评估得分 11.8 / 100）"
+                        data-cat="SVG 矢量动画 · 低分段"
+                        data-desc="页面无任何代码报错且挥手起伏仍在运行，但未设置裁剪蒙版的黄色眼睑矩形遮挡了整个头部画面"
+                        data-tag="四维 4/2/4/4 · 核心 39% · 6 步实测"
+                        aria-label="播放 题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 C（评估得分 11.8 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_6765079.jpg" alt="题目 3 · 单文件 SVG 角色四重循环动画 · 候选产物 C（评估得分 11.8 / 100）" loading="lazy" />
+                          <span class="score-badge">11.8</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 C</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">页面无任何代码报错且挥手起伏仍在运行，但未设置裁剪蒙版的黄色眼睑矩形遮挡了整个头部画面</p>
+                          <div class="sample-meta">四维 4/2/4/4 · 核心 39% · 6 步实测</div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="p3" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 4 · 广东省级 3D 地图数据可视化大屏</span>
+                          <span class="compare-cat">三维地理大屏</span>
+                        </div>
+                        <span class="status-pill accent">同题分差 65.8 分 · 与人类盲测一致</span>
+                      </div>
+                      <div class="compare-prompt">科技风省级监测大屏，中央以 3D 地图展示广东 21 地市结构，支持悬停高亮、点击聚焦镜头动画并与两侧多类图表联动。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid">
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_6756753.webm"
+                        data-poster="media/p_6756753.jpg"
+                        data-title="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 A（评估得分 76.3 / 100）"
+                        data-cat="三维地理大屏 · 高分段"
+                        data-desc="21 地市三维地图边界与标签清晰，悬停高亮、点击镜头聚焦及两侧指标卡、排行、饼图数据联动全部生效"
+                        data-tag="四维 8/8/8/8 · 核心 79% · 8 步实测"
+                        aria-label="播放 题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 A（评估得分 76.3 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_6756753.jpg" alt="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 A（评估得分 76.3 / 100）" loading="lazy" />
+                          <span class="score-badge">76.3</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 A</h3>
+                            <span class="sample-cat">高分段</span>
+                          </div>
+                          <p class="sample-desc">21 地市三维地图边界与标签清晰，悬停高亮、点击镜头聚焦及两侧指标卡、排行、饼图数据联动全部生效</p>
+                          <div class="sample-meta">四维 8/8/8/8 · 核心 79% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4534188.webm"
+                        data-poster="media/p_4534188.jpg"
+                        data-title="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 B（评估得分 55.0 / 100）"
+                        data-cat="三维地理大屏 · 中分段"
+                        data-desc="两侧图表与城市切换联动可用，但三维地图泛光过强淹没边界，默认与巡航视角下地图缩成窄条"
+                        data-tag="四维 6/6/7/7 · 核心 66% · 8 步实测"
+                        aria-label="播放 题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 B（评估得分 55.0 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4534188.jpg" alt="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 B（评估得分 55.0 / 100）" loading="lazy" />
+                          <span class="score-badge">55.0</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 B</h3>
+                            <span class="sample-cat">中分段</span>
+                          </div>
+                          <p class="sample-desc">两侧图表与城市切换联动可用，但三维地图泛光过强淹没边界，默认与巡航视角下地图缩成窄条</p>
+                          <div class="sample-meta">四维 6/6/7/7 · 核心 66% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4462328.webm"
+                        data-poster="media/p_4462328.jpg"
+                        data-title="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 C（评估得分 10.5 / 100）"
+                        data-cat="三维地理大屏 · 低分段"
+                        data-desc="两侧常规图表可正常切换，但中央三维地图初始化抛异常，常驻“三维地图不可用”提示且主舞台空白"
+                        data-tag="四维 4/2/6/3 · 核心 27% · 5 步实测"
+                        aria-label="播放 题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 C（评估得分 10.5 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4462328.jpg" alt="题目 4 · 广东省级 3D 地图数据可视化大屏 · 候选产物 C（评估得分 10.5 / 100）" loading="lazy" />
+                          <span class="score-badge">10.5</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 C</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">两侧常规图表可正常切换，但中央三维地图初始化抛异常，常驻“三维地图不可用”提示且主舞台空白</p>
+                          <div class="sample-meta">四维 4/2/6/3 · 核心 27% · 5 步实测</div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="p4" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 5 · “万剑归宗”三维剑阵交互场景</span>
+                          <span class="compare-cat">3D 粒子交互</span>
+                        </div>
+                        <span class="status-pill accent">同题分差 48.1 分 · 与人类盲测一致</span>
+                      </div>
+                      <div class="compare-prompt">Three.js 构建 300 柄飞剑环绕的三维剑阵场景，支持至少 6 种剑阵形态切换、粒子光效反馈及键鼠降级控制。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid">
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_8270466.webm"
+                        data-poster="media/p_8270466.jpg"
+                        data-title="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 A（评估得分 76.1 / 100）"
+                        data-cat="3D 粒子交互 · 高分段"
+                        data-desc="300 柄飞剑环绕轨迹清晰，6 种剑阵按钮切换、光环冲击波与无摄像头键鼠降级控制均稳定运行"
+                        data-tag="四维 9/8/9/8 · 核心 76% · 8 步实测"
+                        aria-label="播放 题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 A（评估得分 76.1 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_8270466.jpg" alt="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 A（评估得分 76.1 / 100）" loading="lazy" />
+                          <span class="score-badge">76.1</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 A</h3>
+                            <span class="sample-cat">高分段</span>
+                          </div>
+                          <p class="sample-desc">300 柄飞剑环绕轨迹清晰，6 种剑阵按钮切换、光环冲击波与无摄像头键鼠降级控制均稳定运行</p>
+                          <div class="sample-meta">四维 9/8/9/8 · 核心 76% · 8 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_4523837.webm"
+                        data-poster="media/p_4523837.jpg"
+                        data-title="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 B（评估得分 55.4 / 100）"
+                        data-cat="3D 粒子交互 · 中分段"
+                        data-desc="飞剑发光与键鼠切换形态可用，但单体更接近光片而非剑形，合体巨剑与顶部标题栏发生局部重叠"
+                        data-tag="四维 6/6/7/6 · 核心 73% · 7 步实测"
+                        aria-label="播放 题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 B（评估得分 55.4 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_4523837.jpg" alt="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 B（评估得分 55.4 / 100）" loading="lazy" />
+                          <span class="score-badge">55.4</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 B</h3>
+                            <span class="sample-cat">中分段</span>
+                          </div>
+                          <p class="sample-desc">飞剑发光与键鼠切换形态可用，但单体更接近光片而非剑形，合体巨剑与顶部标题栏发生局部重叠</p>
+                          <div class="sample-meta">四维 6/6/7/6 · 核心 73% · 7 步实测</div>
+                        </div>
+                      </article>
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/p_7551926.webm"
+                        data-poster="media/p_7551926.jpg"
+                        data-title="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 C（评估得分 28.0 / 100）"
+                        data-cat="3D 粒子交互 · 低分段"
+                        data-desc="三维场景延迟加载且默认辉光参数过曝，300 柄飞剑在默认状态下糊成白色光团难以分辨阵型层次"
+                        data-tag="四维 6/4/5/4 · 核心 46% · 7 步实测"
+                        aria-label="播放 题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 C（评估得分 28.0 / 100） 浏览器交互评估录屏">
+                        <div class="sample-thumb">
+                          <img src="media/p_7551926.jpg" alt="题目 5 · “万剑归宗”三维剑阵交互场景 · 候选产物 C（评估得分 28.0 / 100）" loading="lazy" />
+                          <span class="score-badge">28.0</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">候选产物 C</h3>
+                            <span class="sample-cat">低分段</span>
+                          </div>
+                          <p class="sample-desc">三维场景延迟加载且默认辉光参数过曝，300 柄飞剑在默认状态下糊成白色光团难以分辨阵型层次</p>
+                          <div class="sample-meta">四维 6/4/5/4 · 核心 46% · 7 步实测</div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               5. 训练集样例展示 (27 Samples Across Contiguous Score Tiers)
+               =============================================================== -->
+          <section id="showcase">
+            <div class="prose">
+              <h2>训练集样例展示：分档评估产物与交互录屏</h2>
+              <p class="section-intro">
+                面向大规模训练数据质量打分与拒绝采样筛选，以下 27 个跨题材产物按衔接得分段划分为高分段（<code>70–100</code> 分）、中分段（<code>40–70</code> 分）与低分段（<code>0–40</code> 分），均保留 <code>1280×800</code> 首屏快照、浏览器交互录屏与四维审计分；点击任意卡片可全屏播放交互取证过程。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="tabs-bar" id="sampleTabs" role="tablist" aria-label="按评估分档切换真实打标产物样例">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="t0">高分段<span class="tab-count">70–100 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="t1">中分段<span class="tab-count">40–70 分</span></button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="t2">低分段<span class="tab-count">0–40 分</span></button>
+              </div>
+
+              <div id="samplePanes">
+                <div class="tab-pane active" data-pane="t0" role="tabpanel">
+                  <div class="tab-pane-note">页面首屏呈现完整，核心功能与多步交互流程经浏览器实测正常闭环</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9666908.webm"
+                    data-poster="media/c_9666908.jpg"
+                    data-title="股票板块与个股行情浏览终端（评估得分 89.3 / 100）"
+                    data-cat="金融可视化 · 高分段"
+                    data-desc="首屏展示指数行情、23 个板块导航与面积热力图，板块切换、检索筛选与自选收藏均正常生效"
+                    data-tag="四维 8/8/8/8 · 核心 99% · 6 步实测"
+                    aria-label="播放 股票板块与个股行情浏览终端（评估得分 89.3 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9666908.jpg" alt="股票板块与个股行情浏览终端" loading="lazy" />
+                      <span class="score-badge">89.3</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">股票板块与个股行情浏览终端</h3>
+                        <span class="sample-cat">金融可视化</span>
+                      </div>
+                      <p class="sample-desc">首屏展示指数行情、23 个板块导航与面积热力图，板块切换、检索筛选与自选收藏均正常生效</p>
+                      <div class="sample-meta">四维 8/8/8/8 · 核心 99% · 6 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9654666.webm"
+                    data-poster="media/c_9654666.jpg"
+                    data-title="摄影作品集展示网站（评估得分 86.7 / 100）"
+                    data-cat="品牌展示 · 高分段"
+                    data-desc="首屏视觉与排版层次清晰，作品分类筛选、大图灯箱预览及前后翻页交互连贯无报错"
+                    data-tag="四维 9/9/9/9 · 核心 90% · 8 步实测"
+                    aria-label="播放 摄影作品集展示网站（评估得分 86.7 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9654666.jpg" alt="摄影作品集展示网站" loading="lazy" />
+                      <span class="score-badge">86.7</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">摄影作品集展示网站</h3>
+                        <span class="sample-cat">品牌展示</span>
+                      </div>
+                      <p class="sample-desc">首屏视觉与排版层次清晰，作品分类筛选、大图灯箱预览及前后翻页交互连贯无报错</p>
+                      <div class="sample-meta">四维 9/9/9/9 · 核心 90% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9670179.webm"
+                    data-poster="media/c_9670179.jpg"
+                    data-title="多分支对话会话界面（评估得分 84.0 / 100）"
+                    data-cat="AI 应用 · 高分段"
+                    data-desc="左侧会话切换可完整渲染多轮问答正文，一问多回复分支节点支持分页切换且内容准确对应"
+                    data-tag="四维 9/9/9/9 · 核心 85% · 8 步实测"
+                    aria-label="播放 多分支对话会话界面（评估得分 84.0 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9670179.jpg" alt="多分支对话会话界面" loading="lazy" />
+                      <span class="score-badge">84.0</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">多分支对话会话界面</h3>
+                        <span class="sample-cat">AI 应用</span>
+                      </div>
+                      <p class="sample-desc">左侧会话切换可完整渲染多轮问答正文，一问多回复分支节点支持分页切换且内容准确对应</p>
+                      <div class="sample-meta">四维 9/9/9/9 · 核心 85% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9653973.webm"
+                    data-poster="media/c_9653973.jpg"
+                    data-title="童装供应链货源平台（评估得分 83.6 / 100）"
+                    data-cat="电商平台 · 高分段"
+                    data-desc="涵盖平台首页、商家名录、店铺页与商品详情，关键词搜索、多条件勾选筛选与排序反馈完整"
+                    data-tag="四维 9/8/9/8 · 核心 88% · 8 步实测"
+                    aria-label="播放 童装供应链货源平台（评估得分 83.6 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9653973.jpg" alt="童装供应链货源平台" loading="lazy" />
+                      <span class="score-badge">83.6</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">童装供应链货源平台</h3>
+                        <span class="sample-cat">电商平台</span>
+                      </div>
+                      <p class="sample-desc">涵盖平台首页、商家名录、店铺页与商品详情，关键词搜索、多条件勾选筛选与排序反馈完整</p>
+                      <div class="sample-meta">四维 9/8/9/8 · 核心 88% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9656407.webm"
+                    data-poster="media/c_9656407.jpg"
+                    data-title="街舞发力动作 p5.js 交互可视化（评估得分 80.7 / 100）"
+                    data-cat="创意编程 · 高分段"
+                    data-desc="动作发力原理解析配合 360 点阵动态画布，直观模拟快速爆发与回撤节奏，参数控制响应流畅"
+                    data-tag="四维 9/9/9/8 · 核心 79% · 7 步实测"
+                    aria-label="播放 街舞发力动作 p5.js 交互可视化（评估得分 80.7 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9656407.jpg" alt="街舞发力动作 p5.js 交互可视化" loading="lazy" />
+                      <span class="score-badge">80.7</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">街舞发力动作 p5.js 交互可视化</h3>
+                        <span class="sample-cat">创意编程</span>
+                      </div>
+                      <p class="sample-desc">动作发力原理解析配合 360 点阵动态画布，直观模拟快速爆发与回撤节奏，参数控制响应流畅</p>
+                      <div class="sample-meta">四维 9/9/9/8 · 核心 79% · 7 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9654401.webm"
+                    data-poster="media/c_9654401.jpg"
+                    data-title="游戏中心门户网页（评估得分 79.0 / 100）"
+                    data-cat="内容门户 · 高分段"
+                    data-desc="顶部轮播切换、分类标签页、榜单卡片网格、下载提示及社区板块交互均正常响应"
+                    data-tag="四维 9/9/9/8 · 核心 82% · 8 步实测"
+                    aria-label="播放 游戏中心门户网页（评估得分 79.0 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9654401.jpg" alt="游戏中心门户网页" loading="lazy" />
+                      <span class="score-badge">79.0</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">游戏中心门户网页</h3>
+                        <span class="sample-cat">内容门户</span>
+                      </div>
+                      <p class="sample-desc">顶部轮播切换、分类标签页、榜单卡片网格、下载提示及社区板块交互均正常响应</p>
+                      <div class="sample-meta">四维 9/9/9/8 · 核心 82% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9656636.webm"
+                    data-poster="media/c_9656636.jpg"
+                    data-title="网页端高清图标文件资源管理器（评估得分 76.4 / 100）"
+                    data-cat="桌面工具 · 高分段"
+                    data-desc="网格与列表双视图下各类文件图标清晰锐利，目录进入、右键菜单与复制粘贴操作正常"
+                    data-tag="四维 8/8/8/8 · 核心 78% · 8 步实测"
+                    aria-label="播放 网页端高清图标文件资源管理器（评估得分 76.4 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9656636.jpg" alt="网页端高清图标文件资源管理器" loading="lazy" />
+                      <span class="score-badge">76.4</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">网页端高清图标文件资源管理器</h3>
+                        <span class="sample-cat">桌面工具</span>
+                      </div>
+                      <p class="sample-desc">网格与列表双视图下各类文件图标清晰锐利，目录进入、右键菜单与复制粘贴操作正常</p>
+                      <div class="sample-meta">四维 8/8/8/8 · 核心 78% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9660254.webm"
+                    data-poster="media/c_9660254.jpg"
+                    data-title="火箭发射场 Three.js 三维仿真（评估得分 75.6 / 100）"
+                    data-cat="3D 仿真 · 高分段"
+                    data-desc="纯前端单文件还原发射塔架场景，支持视角旋转缩放，点火烟雾、支架回收与升空模拟完整"
+                    data-tag="四维 9/9/8/7 · 核心 78% · 8 步实测"
+                    aria-label="播放 火箭发射场 Three.js 三维仿真（评估得分 75.6 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9660254.jpg" alt="火箭发射场 Three.js 三维仿真" loading="lazy" />
+                      <span class="score-badge">75.6</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">火箭发射场 Three.js 三维仿真</h3>
+                        <span class="sample-cat">3D 仿真</span>
+                      </div>
+                      <p class="sample-desc">纯前端单文件还原发射塔架场景，支持视角旋转缩放，点火烟雾、支架回收与升空模拟完整</p>
+                      <div class="sample-meta">四维 9/9/8/7 · 核心 78% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9654939.webm"
+                    data-poster="media/c_9654939.jpg"
+                    data-title="工作室主页与右侧悬浮客服组件（评估得分 75.3 / 100）"
+                    data-cat="官网组件 · 高分段"
+                    data-desc="主页滚动动效自然，右侧悬浮社交客服入口与平滑返回顶部按钮定位准确、功能可用"
+                    data-tag="四维 9/9/9/8 · 核心 69% · 8 步实测"
+                    aria-label="播放 工作室主页与右侧悬浮客服组件（评估得分 75.3 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9654939.jpg" alt="工作室主页与右侧悬浮客服组件" loading="lazy" />
+                      <span class="score-badge">75.3</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">工作室主页与右侧悬浮客服组件</h3>
+                        <span class="sample-cat">官网组件</span>
+                      </div>
+                      <p class="sample-desc">主页滚动动效自然，右侧悬浮社交客服入口与平滑返回顶部按钮定位准确、功能可用</p>
+                      <div class="sample-meta">四维 9/9/9/8 · 核心 69% · 8 步实测</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="t1" role="tabpanel">
+                  <div class="tab-pane-note">页面主体可正常访问与操作，部分功能细节、次级交互链路或局部排版尚不完善</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9655331.webm"
+                    data-poster="media/c_9655331.jpg"
+                    data-title="双栏文本差异比对工具（评估得分 68.2 / 100）"
+                    data-cat="效率工具 · 中分段"
+                    data-desc="支持词级差异高亮、统计卡片、大小写忽略、文件导入与深色模式，个别编辑同步细节未完善"
+                    data-tag="四维 7/9/8/7 · 核心 72% · 7 步实测"
+                    aria-label="播放 双栏文本差异比对工具（评估得分 68.2 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9655331.jpg" alt="双栏文本差异比对工具" loading="lazy" />
+                      <span class="score-badge">68.2</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">双栏文本差异比对工具</h3>
+                        <span class="sample-cat">效率工具</span>
+                      </div>
+                      <p class="sample-desc">支持词级差异高亮、统计卡片、大小写忽略、文件导入与深色模式，个别编辑同步细节未完善</p>
+                      <div class="sample-meta">四维 7/9/8/7 · 核心 72% · 7 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9665029.webm"
+                    data-poster="media/c_9665029.jpg"
+                    data-title="全球连锁快餐品牌数据看板（评估得分 68.0 / 100）"
+                    data-cat="数据报告 · 中分段"
+                    data-desc="十大品牌排行图表、数据表格、检索过滤与品牌详情弹窗可用，缺少实时外部查询链路展示"
+                    data-tag="四维 9/9/9/7 · 核心 65% · 8 步实测"
+                    aria-label="播放 全球连锁快餐品牌数据看板（评估得分 68.0 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9665029.jpg" alt="全球连锁快餐品牌数据看板" loading="lazy" />
+                      <span class="score-badge">68.0</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">全球连锁快餐品牌数据看板</h3>
+                        <span class="sample-cat">数据报告</span>
+                      </div>
+                      <p class="sample-desc">十大品牌排行图表、数据表格、检索过滤与品牌详情弹窗可用，缺少实时外部查询链路展示</p>
+                      <div class="sample-meta">四维 9/9/9/7 · 核心 65% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9654043.webm"
+                    data-poster="media/c_9654043.jpg"
+                    data-title="成都周边暑期自驾游规划页（评估得分 66.1 / 100）"
+                    data-cat="旅行规划 · 中分段"
+                    data-desc="目的地卡片筛选与食宿详情抽屉完整，但地图区未按所选城市绘制对应的自驾路线轨迹"
+                    data-tag="四维 9/7/9/7 · 核心 62% · 8 步实测"
+                    aria-label="播放 成都周边暑期自驾游规划页（评估得分 66.1 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9654043.jpg" alt="成都周边暑期自驾游规划页" loading="lazy" />
+                      <span class="score-badge">66.1</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">成都周边暑期自驾游规划页</h3>
+                        <span class="sample-cat">旅行规划</span>
+                      </div>
+                      <p class="sample-desc">目的地卡片筛选与食宿详情抽屉完整，但地图区未按所选城市绘制对应的自驾路线轨迹</p>
+                      <div class="sample-meta">四维 9/7/9/7 · 核心 62% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9665989.webm"
+                    data-poster="media/c_9665989.jpg"
+                    data-title="观赏金鱼品种图鉴介绍页（评估得分 64.7 / 100）"
+                    data-cat="科普展示 · 中分段"
+                    data-desc="游动动画、水波氛围、品种分类筛选与返回顶部均有效，首屏局部裁剪与详情展开深度偏简"
+                    data-tag="四维 9/8/9/7 · 核心 61% · 7 步实测"
+                    aria-label="播放 观赏金鱼品种图鉴介绍页（评估得分 64.7 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9665989.jpg" alt="观赏金鱼品种图鉴介绍页" loading="lazy" />
+                      <span class="score-badge">64.7</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">观赏金鱼品种图鉴介绍页</h3>
+                        <span class="sample-cat">科普展示</span>
+                      </div>
+                      <p class="sample-desc">游动动画、水波氛围、品种分类筛选与返回顶部均有效，首屏局部裁剪与详情展开深度偏简</p>
+                      <div class="sample-meta">四维 9/8/9/7 · 核心 61% · 7 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9666953.webm"
+                    data-poster="media/c_9666953.jpg"
+                    data-title="在线视频课程学习网站（评估得分 62.2 / 100）"
+                    data-cat="视频教育 · 中分段"
+                    data-desc="课程网格浏览、播放弹窗、选集切换与收藏可用，课程进度联动与本地视频源细节有缺失"
+                    data-tag="四维 8/8/8/6 · 核心 46% · 8 步实测"
+                    aria-label="播放 在线视频课程学习网站（评估得分 62.2 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9666953.jpg" alt="在线视频课程学习网站" loading="lazy" />
+                      <span class="score-badge">62.2</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">在线视频课程学习网站</h3>
+                        <span class="sample-cat">视频教育</span>
+                      </div>
+                      <p class="sample-desc">课程网格浏览、播放弹窗、选集切换与收藏可用，课程进度联动与本地视频源细节有缺失</p>
+                      <div class="sample-meta">四维 8/8/8/6 · 核心 46% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9656654.webm"
+                    data-poster="media/c_9656654.jpg"
+                    data-title="八方向像素角色战斗网页游戏（评估得分 62.0 / 100）"
+                    data-cat="2D 游戏 · 中分段"
+                    data-desc="角色移动、攻击连击计数与暂停弹窗生效，开场遮罩层停留偏久且敌方状态反馈较单一"
+                    data-tag="四维 9/7/8/6 · 核心 62% · 8 步实测"
+                    aria-label="播放 八方向像素角色战斗网页游戏（评估得分 62.0 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9656654.jpg" alt="八方向像素角色战斗网页游戏" loading="lazy" />
+                      <span class="score-badge">62.0</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">八方向像素角色战斗网页游戏</h3>
+                        <span class="sample-cat">2D 游戏</span>
+                      </div>
+                      <p class="sample-desc">角色移动、攻击连击计数与暂停弹窗生效，开场遮罩层停留偏久且敌方状态反馈较单一</p>
+                      <div class="sample-meta">四维 9/7/8/6 · 核心 62% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9660276.webm"
+                    data-poster="media/c_9660276.jpg"
+                    data-title="基层全科医疗文档辅助工作台（评估得分 61.4 / 100）"
+                    data-cat="医疗原型 · 中分段"
+                    data-desc="浅蓝大字号界面清晰，模拟语音录入与文书生成导出可用，多端适配与无障碍细节覆盖不全"
+                    data-tag="四维 9/9/9/7 · 核心 41% · 8 步实测"
+                    aria-label="播放 基层全科医疗文档辅助工作台（评估得分 61.4 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9660276.jpg" alt="基层全科医疗文档辅助工作台" loading="lazy" />
+                      <span class="score-badge">61.4</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">基层全科医疗文档辅助工作台</h3>
+                        <span class="sample-cat">医疗原型</span>
+                      </div>
+                      <p class="sample-desc">浅蓝大字号界面清晰，模拟语音录入与文书生成导出可用，多端适配与无障碍细节覆盖不全</p>
+                      <div class="sample-meta">四维 9/9/9/7 · 核心 41% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9660613.webm"
+                    data-poster="media/c_9660613.jpg"
+                    data-title="移动端表单填写与提交页面（评估得分 60.9 / 100）"
+                    data-cat="移动页面 · 中分段"
+                    data-desc="移动端卡片排版与输入校验体验良好，但提交后缺少加载状态、成功回执与已提交记录列表"
+                    data-tag="四维 8/8/9/6 · 核心 52% · 8 步实测"
+                    aria-label="播放 移动端表单填写与提交页面（评估得分 60.9 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9660613.jpg" alt="移动端表单填写与提交页面" loading="lazy" />
+                      <span class="score-badge">60.9</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">移动端表单填写与提交页面</h3>
+                        <span class="sample-cat">移动页面</span>
+                      </div>
+                      <p class="sample-desc">移动端卡片排版与输入校验体验良好，但提交后缺少加载状态、成功回执与已提交记录列表</p>
+                      <div class="sample-meta">四维 8/8/9/6 · 核心 52% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9665514.webm"
+                    data-poster="media/c_9665514.jpg"
+                    data-title="生涯发展路径决策模拟页（评估得分 54.7 / 100）"
+                    data-cat="互动叙事 · 中分段"
+                    data-desc="首屏案例叙事与路径框架完整，向下滚动与导航切换存在定位错位，多约束联动未完全打通"
+                    data-tag="四维 9/5/8/4 · 核心 70% · 8 步实测"
+                    aria-label="播放 生涯发展路径决策模拟页（评估得分 54.7 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9665514.jpg" alt="生涯发展路径决策模拟页" loading="lazy" />
+                      <span class="score-badge">54.7</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">生涯发展路径决策模拟页</h3>
+                        <span class="sample-cat">互动叙事</span>
+                      </div>
+                      <p class="sample-desc">首屏案例叙事与路径框架完整，向下滚动与导航切换存在定位错位，多约束联动未完全打通</p>
+                      <div class="sample-meta">四维 9/5/8/4 · 核心 70% · 8 步实测</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="t2" role="tabpanel">
+                  <div class="tab-pane-note">核心功能未生效、三维主体造型失真、页面内容偏离题目要求，或后端服务异常阻塞主流程</div>
+                  <div class="sample-grid">
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9653497.webm"
+                    data-poster="media/c_9653497.jpg"
+                    data-title="移动端 3D 游戏生成工作台（评估得分 39.5 / 100）"
+                    data-cat="3D 工具 · 低分段"
+                    data-desc="首屏霓虹界面与三维背景动画正常，但核心交互控制台停留在固定静态数值，无法实际生成可玩关卡"
+                    data-tag="四维 9/7/8/4 · 核心 39% · 8 步实测"
+                    aria-label="播放 移动端 3D 游戏生成工作台（评估得分 39.5 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9653497.jpg" alt="移动端 3D 游戏生成工作台" loading="lazy" />
+                      <span class="score-badge">39.5</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">移动端 3D 游戏生成工作台</h3>
+                        <span class="sample-cat">3D 工具</span>
+                      </div>
+                      <p class="sample-desc">首屏霓虹界面与三维背景动画正常，但核心交互控制台停留在固定静态数值，无法实际生成可玩关卡</p>
+                      <div class="sample-meta">四维 9/7/8/4 · 核心 39% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_B4347778.webm"
+                    data-poster="media/c_B4347778.jpg"
+                    data-title="鹈鹕骑自行车 3D 场景（评估得分 38.7 / 100）"
+                    data-cat="3D 场景 · 低分段"
+                    data-desc="沙丘场景、仪表盘与骑行控制可运行，但默认追尾视角下鹈鹕几何形体模糊成团，自行车结构被遮挡"
+                    data-tag="四维 6/7/7/8 · 核心 45% · 8 步实测"
+                    aria-label="播放 鹈鹕骑自行车 3D 场景（评估得分 38.7 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_B4347778.jpg" alt="鹈鹕骑自行车 3D 场景" loading="lazy" />
+                      <span class="score-badge">38.7</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">鹈鹕骑自行车 3D 场景</h3>
+                        <span class="sample-cat">3D 场景</span>
+                      </div>
+                      <p class="sample-desc">沙丘场景、仪表盘与骑行控制可运行，但默认追尾视角下鹈鹕几何形体模糊成团，自行车结构被遮挡</p>
+                      <div class="sample-meta">四维 6/7/7/8 · 核心 45% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9666887.webm"
+                    data-poster="media/c_9666887.jpg"
+                    data-title="行业指数数据库行情查询面板（评估得分 24.2 / 100）"
+                    data-cat="数据面板 · 低分段"
+                    data-desc="深浅主题外观与布局规整，但未提供可用的数据连接接口，选库选表与行情图表加载均无法执行"
+                    data-tag="四维 7/8/8/3 · 核心 14% · 4 步实测"
+                    aria-label="播放 行业指数数据库行情查询面板（评估得分 24.2 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9666887.jpg" alt="行业指数数据库行情查询面板" loading="lazy" />
+                      <span class="score-badge">24.2</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">行业指数数据库行情查询面板</h3>
+                        <span class="sample-cat">数据面板</span>
+                      </div>
+                      <p class="sample-desc">深浅主题外观与布局规整，但未提供可用的数据连接接口，选库选表与行情图表加载均无法执行</p>
+                      <div class="sample-meta">四维 7/8/8/3 · 核心 14% · 4 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9660122.webm"
+                    data-poster="media/c_9660122.jpg"
+                    data-title="游戏装备在线买卖系统（评估得分 15.2 / 100）"
+                    data-cat="全栈电商 · 低分段"
+                    data-desc="前端页面视觉与登录弹窗正常渲染，但后端服务未连通，装备列表为空且购买出售流程不可用"
+                    data-tag="四维 8/5/8/2 · 核心 1% · 8 步实测"
+                    aria-label="播放 游戏装备在线买卖系统（评估得分 15.2 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9660122.jpg" alt="游戏装备在线买卖系统" loading="lazy" />
+                      <span class="score-badge">15.2</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">游戏装备在线买卖系统</h3>
+                        <span class="sample-cat">全栈电商</span>
+                      </div>
+                      <p class="sample-desc">前端页面视觉与登录弹窗正常渲染，但后端服务未连通，装备列表为空且购买出售流程不可用</p>
+                      <div class="sample-meta">四维 8/5/8/2 · 核心 1% · 8 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9660136.webm"
+                    data-poster="media/c_9660136.jpg"
+                    data-title="新能源汽车智能客服系统（评估得分 10.8 / 100）"
+                    data-cat="智能客服 · 低分段"
+                    data-desc="客服窗口与后台登录页布局清晰，但后端接口均返回错误，多轮对话、检索与后台统计均未生效"
+                    data-tag="四维 4/8/8/1 · 核心 10% · 6 步实测"
+                    aria-label="播放 新能源汽车智能客服系统（评估得分 10.8 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9660136.jpg" alt="新能源汽车智能客服系统" loading="lazy" />
+                      <span class="score-badge">10.8</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">新能源汽车智能客服系统</h3>
+                        <span class="sample-cat">智能客服</span>
+                      </div>
+                      <p class="sample-desc">客服窗口与后台登录页布局清晰，但后端接口均返回错误，多轮对话、检索与后台统计均未生效</p>
+                      <div class="sample-meta">四维 4/8/8/1 · 核心 10% · 6 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9666026.webm"
+                    data-poster="media/c_9666026.jpg"
+                    data-title="异步节点任务编排控制台（评估得分 8.2 / 100）"
+                    data-cat="调度系统 · 低分段"
+                    data-desc="暗色三栏控制台静态界面完整，但看板、派发、挂起恢复与事件流接口全部返回 404"
+                    data-tag="四维 4/4/7/2 · 核心 1% · 7 步实测"
+                    aria-label="播放 异步节点任务编排控制台（评估得分 8.2 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9666026.jpg" alt="异步节点任务编排控制台" loading="lazy" />
+                      <span class="score-badge">8.2</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">异步节点任务编排控制台</h3>
+                        <span class="sample-cat">调度系统</span>
+                      </div>
+                      <p class="sample-desc">暗色三栏控制台静态界面完整，但看板、派发、挂起恢复与事件流接口全部返回 404</p>
+                      <div class="sample-meta">四维 4/4/7/2 · 核心 1% · 7 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9658573.webm"
+                    data-poster="media/c_9658573.jpg"
+                    data-title="长期记忆文档合并工具（内容偏题）（评估得分 3.8 / 100）"
+                    data-cat="偏题页面 · 低分段"
+                    data-desc="实际渲染为医保监管概览看板，虽可点击切换，但未实现题目要求的记忆文档差异比对与合并功能"
+                    data-tag="四维 8/8/7/4 · 核心 0% · 主题不符"
+                    aria-label="播放 长期记忆文档合并工具（内容偏题）（评估得分 3.8 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9658573.jpg" alt="长期记忆文档合并工具（内容偏题）" loading="lazy" />
+                      <span class="score-badge">3.8</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">长期记忆文档合并工具（内容偏题）</h3>
+                        <span class="sample-cat">偏题页面</span>
+                      </div>
+                      <p class="sample-desc">实际渲染为医保监管概览看板，虽可点击切换，但未实现题目要求的记忆文档差异比对与合并功能</p>
+                      <div class="sample-meta">四维 8/8/7/4 · 核心 0% · 主题不符</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9656513.webm"
+                    data-poster="media/c_9656513.jpg"
+                    data-title="养老房间 3D 实时监测前端（评估得分 2.6 / 100）"
+                    data-cat="3D 监测 · 低分段"
+                    data-desc="登录与后台导航页可打开，但点击进入核心的养老房间 3D 实时监测页面后画面呈空白状态"
+                    data-tag="四维 8/8/8/3 · 核心 10% · 7 步实测"
+                    aria-label="播放 养老房间 3D 实时监测前端（评估得分 2.6 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9656513.jpg" alt="养老房间 3D 实时监测前端" loading="lazy" />
+                      <span class="score-badge">2.6</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">养老房间 3D 实时监测前端</h3>
+                        <span class="sample-cat">3D 监测</span>
+                      </div>
+                      <p class="sample-desc">登录与后台导航页可打开，但点击进入核心的养老房间 3D 实时监测页面后画面呈空白状态</p>
+                      <div class="sample-meta">四维 8/8/8/3 · 核心 10% · 7 步实测</div>
+                    </div>
+                  </article>
+                  <article class="sample-card" tabindex="0" role="button"
+                    data-video="media/c_9668919.webm"
+                    data-poster="media/c_9668919.jpg"
+                    data-title="注册登录倒计时自动跳转流程（评估得分 0.5 / 100）"
+                    data-cat="认证流程 · 低分段"
+                    data-desc="后端启动失败导致鉴权接口报错，页面首屏停留于错误提示卡片，注册与登录跳转流程均无法进行"
+                    data-tag="四维 2/2/4/1 · 核心 0% · 7 步实测"
+                    aria-label="播放 注册登录倒计时自动跳转流程（评估得分 0.5 / 100） 浏览器交互评估录屏">
+                    <div class="sample-thumb">
+                      <img src="media/c_9668919.jpg" alt="注册登录倒计时自动跳转流程" loading="lazy" />
+                      <span class="score-badge">0.5</span>
+                      <span class="play-pill" aria-hidden="true">
+                        <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                          <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="sample-body">
+                      <div class="sample-top">
+                        <h3 class="sample-title">注册登录倒计时自动跳转流程</h3>
+                        <span class="sample-cat">认证流程</span>
+                      </div>
+                      <p class="sample-desc">后端启动失败导致鉴权接口报错，页面首屏停留于错误提示卡片，注册与登录跳转流程均无法进行</p>
+                      <div class="sample-meta">四维 2/2/4/1 · 核心 0% · 7 步实测</div>
+                    </div>
+                  </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       Fullscreen Video Lightbox Modal
+       ===================================================================== -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <div class="lightbox-info">
+          <div class="lightbox-title-row">
+            <span class="lightbox-title" id="lbTitle">案例标题</span>
+            <span class="lightbox-badge" id="lbCat">类别</span>
+            <span class="lightbox-badge" id="lbCount">1 / 9</span>
+          </div>
+          <div class="lightbox-desc" id="lbDesc">评估诊断摘要</div>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" id="lbSpeed" aria-label="切换播放倍速">倍速 1×</button>
+          <button type="button" class="lb-btn" id="lbPrev" aria-label="上一个案例">← 上一个</button>
+          <button type="button" class="lb-btn" id="lbNext" aria-label="下一个案例">下一个 →</button>
+          <button type="button" class="lb-btn" id="lbClose" aria-label="关闭预览">关闭 Esc</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lbStage">
+        <video id="lbVideo" controls playsinline preload="metadata"></video>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      /* Sidebar Collapse / Expand */
+      const workspace = document.getElementById("workspace");
+      const collapseBtn = document.getElementById("collapseBtn");
+      const expandBtn = document.getElementById("expandBtn");
+      if (collapseBtn && expandBtn) {
+        collapseBtn.addEventListener("click", function () {
+          workspace.classList.add("sidebar-collapsed");
+        });
+        expandBtn.addEventListener("click", function () {
+          workspace.classList.remove("sidebar-collapsed");
+        });
+      }
+
+      /* Question-mark (?) Mechanism Tooltip Drawers */
+      document.querySelectorAll(".tip-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const id = btn.getAttribute("data-tip");
+          const drawer = id ? document.getElementById(id) : null;
+          if (!drawer) return;
+          const open = drawer.classList.toggle("open");
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      });
+
+      /* Scroll-spy Navigation & Breadcrumb Sync */
+      const sections = Array.from(document.querySelectorAll("main section[id]"));
+      const navLinks = Array.from(document.querySelectorAll("#sidebarNav .nav-link, #mobileNav a"));
+      const crumbCurrent = document.getElementById("crumbCurrent");
+
+      function syncNav() {
+        const scrollY = window.scrollY + 120;
+        let current = sections[0];
+        for (let i = 0; i < sections.length; i++) {
+          if (sections[i].offsetTop <= scrollY) current = sections[i];
+        }
+        if (!current) return;
+        const targetHref = "#" + current.id;
+        navLinks.forEach(function (link) {
+          const isMatch = link.getAttribute("href") === targetHref;
+          link.classList.toggle("active", isMatch);
+          if (isMatch && link.closest("#sidebarNav") && crumbCurrent) {
+            crumbCurrent.textContent = link.textContent.replace(/^\d+\s*·\s*/, "").trim();
+          }
+        });
+      }
+
+      window.addEventListener("scroll", syncNav, { passive: true });
+      syncNav();
+
+      /* Tabs Switching (Both Same-Prompt Tabs & Training Tier Tabs) */
+      function bindTabGroup(tabsBarId, panesContainerId) {
+        const bar = document.getElementById(tabsBarId);
+        const container = document.getElementById(panesContainerId);
+        if (!bar || !container) return;
+        const btns = Array.from(bar.querySelectorAll(".tab-btn"));
+        const panes = Array.from(container.querySelectorAll(".tab-pane"));
+        bar.addEventListener("click", function (e) {
+          const btn = e.target.closest(".tab-btn");
+          if (!btn) return;
+          const key = btn.getAttribute("data-tab");
+          btns.forEach(function (b) {
+            const on = b.getAttribute("data-tab") === key;
+            b.classList.toggle("active", on);
+            b.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          panes.forEach(function (p) {
+            p.classList.toggle("active", p.getAttribute("data-pane") === key);
+          });
+        });
+      }
+
+      bindTabGroup("samePromptTabs", "samePromptList");
+      bindTabGroup("sampleTabs", "samplePanes");
+
+      /* Video Lightbox for Evaluated Artifact Cards */
+      const lb = document.getElementById("lightbox");
+      const lbVideo = document.getElementById("lbVideo");
+      const lbTitle = document.getElementById("lbTitle");
+      const lbCat = document.getElementById("lbCat");
+      const lbDesc = document.getElementById("lbDesc");
+      const lbCount = document.getElementById("lbCount");
+      const lbSpeed = document.getElementById("lbSpeed");
+      const SPEEDS = [1, 1.5, 2];
+      let speedIdx = 0;
+      let activeCards = [];
+      let activeIdx = 0;
+
+      function getCurrentPaneCards() {
+        const pane = document.querySelector("#samplePanes .tab-pane.active");
+        return pane ? Array.from(pane.querySelectorAll(".sample-card")) : [];
+      }
+
+      function getCardGroup(card) {
+        const cmpGroup = card.closest(".compare-group");
+        if (cmpGroup) {
+          return Array.from(cmpGroup.querySelectorAll(".sample-card"));
+        }
+        return getCurrentPaneCards();
+      }
+
+      function applyPlaybackSpeed() {
+        const rate = SPEEDS[speedIdx];
+        lbVideo.defaultPlaybackRate = rate;
+        lbVideo.playbackRate = rate;
+        if (lbSpeed) lbSpeed.textContent = "倍速 " + rate + "×";
+      }
+
+      if (lbSpeed) {
+        lbSpeed.addEventListener("click", function (e) {
+          e.stopPropagation();
+          speedIdx = (speedIdx + 1) % SPEEDS.length;
+          applyPlaybackSpeed();
+        });
+      }
+
+      function openLightbox(cards, idx) {
+        if (!cards.length) return;
+        activeCards = cards;
+        activeIdx = (idx + cards.length) % cards.length;
+        const card = activeCards[activeIdx];
+        const videoSrc = card.getAttribute("data-video");
+        const posterSrc = card.getAttribute("data-poster");
+        const title = card.getAttribute("data-title") || "";
+        const cat = card.getAttribute("data-cat") || "";
+        const desc = card.getAttribute("data-desc") || "";
+        const tag = card.getAttribute("data-tag") || "";
+
+        lbTitle.textContent = title;
+        lbCat.textContent = cat;
+        lbDesc.textContent = tag ? (desc + "  ·  " + tag) : desc;
+        lbCount.textContent = (activeIdx + 1) + " / " + activeCards.length;
+
+        lbVideo.pause();
+        lbVideo.setAttribute("poster", posterSrc || "");
+        lbVideo.setAttribute("src", videoSrc);
+        lbVideo.onloadedmetadata = function () {
+          applyPlaybackSpeed();
+        };
+        lbVideo.load();
+        applyPlaybackSpeed();
+        lb.classList.add("open");
+        const playPromise = lbVideo.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(function () {});
+        }
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+        lbVideo.pause();
+        lbVideo.removeAttribute("src");
+        lbVideo.load();
+      }
+
+      function bindCardContainer(containerId) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.addEventListener("click", function (e) {
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          e.preventDefault();
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+      }
+
+      bindCardContainer("samplePanes");
+      bindCardContainer("samePromptList");
+
+      document.getElementById("lbPrev").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx - 1);
+      });
+      document.getElementById("lbNext").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx + 1);
+      });
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", function (e) {
+        if (e.target === lb || e.target.id === "lbStage") closeLightbox();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") openLightbox(activeCards, activeIdx - 1);
+        if (e.key === "ArrowRight") openLightbox(activeCards, activeIdx + 1);
+      });
+    })();
+  </script>
+</body>
+</html>
