@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>基于评价标准 Hint 的产物质量提升方法</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Cpath d='M16.3 17.2L21.3 22.6' stroke='%232563EB' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11' stroke='%23111318' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --shell-bg: #f7f7f8;
+      --sidebar-active: #e6e6e9;
+      --sidebar-hover: #ececef;
+      --sheet-bg: #ffffff;
+      --surface: #fafafb;
+      --surface-subtle: #f3f4f6;
+
+      --ink: #111318;
+      --ink-body: #272b33;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --border-soft: #f1f2f5;
+
+      --accent: #2563eb;
+      --accent-tint: #eff4ff;
+      --accent-border: #93c5fd;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+      --sidebar-w: 236px;
+      --prose-w: 960px;
+      --wide-w: 960px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--shell-bg);
+      color: var(--ink-body);
+      font-size: 16px;
+      line-height: 1.78;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+      transition: grid-template-columns 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed {
+      grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 20px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+      transition: opacity 0.18s ease, padding 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed .sidebar {
+      opacity: 0;
+      padding-left: 0;
+      padding-right: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .nav-group-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      background: var(--sidebar-active);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    .sheet-wrap {
+      padding: 10px 12px 16px 0;
+      min-width: 0;
+    }
+
+    .workspace.sidebar-collapsed .sheet-wrap {
+      padding-left: 12px;
+    }
+
+    .sheet {
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 12px;
+      min-height: calc(100vh - 26px);
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.02);
+    }
+
+    .sheet-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 50px;
+      padding: 0 24px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-soft);
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sheet-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expand-btn {
+      display: none;
+    }
+
+    .workspace.sidebar-collapsed .expand-btn {
+      display: inline-flex;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb strong {
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    .breadcrumb .sep {
+      margin: 0 7px;
+      color: #c8ccd4;
+    }
+
+    .doc-canvas {
+      max-width: calc(var(--wide-w) + 88px);
+      margin: 0 auto;
+      padding: 52px 44px 96px;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    .wide {
+      max-width: var(--wide-w);
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 3.3vw, 38px);
+      font-weight: 680;
+      color: var(--ink);
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      margin-bottom: 16px;
+    }
+
+    .hero-lead {
+      font-size: 16.2px;
+      line-height: 1.78;
+      color: var(--ink-secondary);
+    }
+
+    section {
+      scroll-margin-top: 70px;
+    }
+
+    section + section {
+      margin-top: 72px;
+      padding-top: 60px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    h2 {
+      font-size: 23px;
+      font-weight: 650;
+      color: var(--ink);
+      line-height: 1.35;
+      letter-spacing: -0.018em;
+      margin-bottom: 12px;
+    }
+
+    .section-intro {
+      font-size: 15.6px;
+      color: var(--ink-secondary);
+      margin-bottom: 24px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .diagram-card {
+      margin: 26px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .diagram-split-2 {
+      margin: 26px 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .diagram-split-2 .diagram-card {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .diagram-split-2 .diagram-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 18px 18px;
+    }
+
+    .diagram-split-2 .diagram-body svg {
+      min-width: 360px;
+    }
+
+    .diagram-head {
+      padding: 13px 22px;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .diagram-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .diagram-body {
+      padding: 20px 22px;
+      overflow-x: auto;
+    }
+
+    .diagram-body svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      min-width: 680px;
+    }
+
+    .feature-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin: 22px 0 28px;
+    }
+
+    .feature-col {
+      padding: 20px 20px 20px 0;
+    }
+
+    .feature-col + .feature-col {
+      padding-left: 20px;
+      border-left: 1px solid var(--border-soft);
+    }
+
+    .feature-col:last-child {
+      padding-right: 0;
+    }
+
+    .feature-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .feature-title {
+      font-size: 15px;
+      font-weight: 620;
+      color: var(--ink);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .feature-desc {
+      font-size: 13.8px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .matrix-card {
+      margin: 24px 0 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .matrix-head {
+      padding: 13px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .matrix-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      line-height: 1.52;
+    }
+
+    .matrix-table th {
+      text-align: left;
+      padding: 10px 8px;
+      font-size: 11.8px;
+      font-weight: 560;
+      color: var(--ink-secondary);
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .matrix-table th:first-child,
+    .matrix-table td:first-child {
+      padding-left: 16px;
+    }
+
+    .matrix-table th:last-child,
+    .matrix-table td:last-child {
+      padding-right: 16px;
+    }
+
+    .matrix-table th.cell-center,
+    .matrix-table td.cell-center {
+      text-align: center;
+      white-space: nowrap;
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+
+    .matrix-table td {
+      padding: 10px 8px;
+      color: var(--ink-body);
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .matrix-table td.cell-wrap {
+      white-space: normal;
+      min-width: 168px;
+    }
+
+    .matrix-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .dot-on {
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .dot-off {
+      color: #cbd2dc;
+      font-family: var(--font-mono);
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-size: 11.5px;
+      line-height: 1.35;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 550;
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      margin-left: 6px;
+    }
+
+    .status-pill.accent {
+      background: var(--accent-tint);
+      color: var(--accent);
+    }
+
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin-top: 18px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 560;
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
+    }
+
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .tab-btn.active .tab-count {
+      color: var(--accent);
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .sample-grid.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sample-card {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sample-card:hover {
+      border-color: #c5cbd6;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(17, 19, 24, 0.05);
+    }
+
+    .sample-thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .sample-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+      transition: transform 0.28s ease;
+    }
+
+    .sample-card:hover .sample-thumb img {
+      transform: scale(1.025);
+    }
+
+    .score-badge {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(17, 19, 24, 0.78);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .score-badge.badge-accent {
+      background: rgba(37, 99, 235, 0.90);
+    }
+
+    .play-pill {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(17, 19, 24, 0.72);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .sample-card:hover .play-pill {
+      background: var(--accent);
+      transform: scale(1.06);
+    }
+
+    .sample-body {
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sample-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 0;
+    }
+
+    .sample-title {
+      font-size: 14.3px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .sample-cat {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .compare-group {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .compare-head {
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .compare-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .compare-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compare-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .compare-cat {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .compare-prompt {
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .compare-body {
+      padding: 18px;
+    }
+
+    .sheet-foot {
+      margin-top: 76px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .sheet-foot a {
+      color: var(--ink-secondary);
+    }
+
+    .sheet-foot a:hover {
+      color: var(--ink);
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 17, 22, 0.76);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-panel {
+      width: min(1140px, 100%);
+      background: #111318;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-head {
+      padding: 13px 18px;
+      background: #161920;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: #f3f4f6;
+    }
+
+    .lightbox-info {
+      min-width: 0;
+    }
+
+    .lightbox-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .lightbox-badge {
+      font-size: 11.5px;
+      color: #93c5fd;
+      font-family: var(--font-mono);
+    }
+
+    .lightbox-desc {
+      font-size: 12.5px;
+      color: #9ca3af;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .lb-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e5e7eb;
+      font-family: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.14s ease;
+    }
+
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .lightbox-stage {
+      background: #0b0d10;
+      aspect-ratio: 16 / 10;
+      max-height: 76vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      outline: none;
+    }
+
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: none;
+      }
+      .sheet-wrap {
+        padding: 0;
+      }
+      .sheet {
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        min-height: 100vh;
+      }
+      .sheet-bar {
+        border-radius: 0;
+        padding: 0 18px;
+      }
+      .expand-btn {
+        display: none !important;
+      }
+      .mobile-nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--border-soft);
+        background: var(--surface);
+      }
+      .mobile-nav a {
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+        padding: 5px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+      .mobile-nav a.active {
+        background: var(--sidebar-active);
+        color: var(--ink);
+        font-weight: 550;
+      }
+      .doc-canvas {
+        padding: 36px 20px 72px;
+      }
+      .feature-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .diagram-split-2 {
+        grid-template-columns: 1fr;
+      }
+      .feature-col {
+        padding: 16px 0 !important;
+        border-left: none !important;
+        border-bottom: 1px solid var(--border-soft);
+      }
+      .feature-col:last-child {
+        border-bottom: none;
+      }
+      .sample-grid.cols-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace" id="workspace">
+    <aside class="sidebar" aria-label="文档导航">
+      <div>
+        <div class="sidebar-top">
+          <a href="#overview" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7.2" fill="#FFFFFF" stroke="#111318" stroke-width="2.3"/>
+              <path d="M16.3 17.2L21.3 22.6" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11" stroke="#111318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>评价标准 Hint</span>
+          </a>
+          <button class="icon-btn" id="collapseBtn" title="收起目录" aria-label="收起目录">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="sidebarNav">
+          <div>
+            <div class="nav-group-label">概览</div>
+            <ul class="nav-list">
+              <li><a href="#overview" class="nav-link active">方法概览</a></li>
+            </ul>
+          </div>
+          <div>
+            <div class="nav-group-label">核心模块</div>
+            <ul class="nav-list">
+              <li><a href="#design" class="nav-link">01 · 提示粒度与维度设计</a></li>
+              <li><a href="#showcase" class="nav-link">02 · 真实产物同题对比</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="sheet-wrap">
+      <main class="sheet">
+        <header class="sheet-bar">
+          <div class="sheet-bar-left">
+            <button class="icon-btn expand-btn" id="expandBtn" title="展开目录" aria-label="展开目录">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+            </button>
+            <div class="breadcrumb">
+              <strong>基于评价标准 Hint 的产物质量提升方法</strong><span class="sep">/</span><span id="crumbCurrent">方法概览</span>
+            </div>
+          </div>
+        </header>
+
+        <nav class="mobile-nav" id="mobileNav" aria-label="移动端章节导航">
+          <a href="#overview" class="active">方法概览</a>
+          <a href="#design">01 提示粒度与维度设计</a>
+          <a href="#showcase">02 真实产物同题对比</a>
+        </nav>
+
+        <div class="doc-canvas">
+          <!-- 0. 方法概览 -->
+          <section id="overview">
+            <div class="prose">
+              <h1 class="hero-title">基于评价标准 Hint 的产物质量提升方法</h1>
+              <p class="hero-lead">
+                模型在网页前端、图形动效与三维场景生成任务中交出平庸产物，主要瓶颈在于缺少明确的质量参照标尺：模型虽具备底层编码能力，却默认交付简陋可用的基础版；而若在开局直接注入强模型的具体实现步骤，又容易替掉模型自身熟悉的写法，导致复杂图形任务出现质量回退。本方法不在提示中规定代码做法，仅在开局按任务类型自动拼装简短的评价标准引导块，阐明运行底线与审美结构考察维度，驱动模型在自主选定技术路线的前提下开展多轮渲染自检与细节打磨。
+              </p>
+            </div>
+
+            <div class="wide">
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 0 · 开局评价标准 Hint 注入与模型自主打磨流程</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 184" aria-label="评价标准 Hint 整体运行流程图">
+                    <defs>
+                      <marker id="arr0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left External Input -->
+                    <rect x="14" y="20" width="168" height="144" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="98" y="46" text-anchor="middle" font-size="12.2" font-weight="600" fill="#111318">原始生成任务</text>
+                    <rect x="28" y="60" width="140" height="88" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="98" y="86" text-anchor="middle" font-size="11.3" font-weight="580" fill="#111318">需求文本与题型标签</text>
+                    <text x="98" y="108" text-anchor="middle" font-size="10.4" fill="#5c6470">网页 / SVG / 着色器</text>
+                    <text x="98" y="128" text-anchor="middle" font-size="10.4" fill="#8b929e">三维场景 / 可玩游戏</text>
+
+                    <!-- Middle Core Hint Method Frame (3 Uniform Soft-Blue Sibling Cards) -->
+                    <rect x="212" y="20" width="456" height="144" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="230" y="44" font-size="12" font-weight="600" fill="#111318">评价标准 Hint 开局引导与自主自检</text>
+
+                    <rect x="228" y="58" width="202" height="90" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="329" y="83" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2563eb">按任务类型组合评价标准</text>
+                    <text x="329" y="105" text-anchor="middle" font-size="10.5" fill="#272b33">运行底线 + 通用基础维度</text>
+                    <text x="329" y="124" text-anchor="middle" font-size="10.5" fill="#5c6470">+ 题型专属评价标准</text>
+
+                    <rect x="450" y="58" width="202" height="90" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="551" y="83" text-anchor="middle" font-size="11.5" font-weight="600" fill="#2563eb">模型自主选型与多轮自检</text>
+                    <text x="551" y="105" text-anchor="middle" font-size="10.5" fill="#272b33">不干预熟悉的代码实现路线</text>
+                    <text x="551" y="124" text-anchor="middle" font-size="10.5" fill="#5c6470">对照标准主动渲染排查修补</text>
+
+                    <!-- Right Delivered Output -->
+                    <rect x="698" y="20" width="168" height="144" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="782" y="46" text-anchor="middle" font-size="12.2" font-weight="600" fill="#111318">高水准交付产物</text>
+                    <rect x="712" y="60" width="140" height="88" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="782" y="86" text-anchor="middle" font-size="11.3" font-weight="580" fill="#111318">审美细节显著提升</text>
+                    <text x="782" y="108" text-anchor="middle" font-size="10.4" fill="#5c6470">打开即运行零报错</text>
+                    <text x="782" y="128" text-anchor="middle" font-size="10.4" fill="#8b929e">复杂题型稳定不回退</text>
+
+                    <line x1="182" y1="96" x2="209" y2="96" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr0)"/>
+                    <line x1="430" y1="103" x2="447" y2="103" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr0b)"/>
+                    <line x1="668" y1="96" x2="695" y2="96" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr0)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- 1. 提示粒度与评价维度设计 -->
+          <section id="design">
+            <div class="prose">
+              <h2>提示粒度与评价维度设计</h2>
+              <p class="section-intro">
+                开局一次性给提示的核心问题是提示该写到多细：如果把强模型的具体实现步骤或绑定特定做法的细则直接塞给生成模型，容易让它放弃自己熟悉的写法，在原本擅长的任务上反而出现质量回退；改为只告诉模型产物会从哪些维度被评价，既保留了模型自主选择技术路线的空间，又能有效促使它多轮检查并打磨细节。
+              </p>
+
+              <div class="feature-grid-3">
+                <div class="feature-col">
+                  <div class="feature-num">01</div>
+                  <div class="feature-title">只给评价角度，不给具体做法</div>
+                  <p class="feature-desc">
+                    实验表明，提示里一旦写出具体实现步骤、动效参数或暗含固定解法的检查清单，常会替掉模型原本跑得通的熟悉做法，却又不够让它逐行照做；只说明评价维度而不限制实现手段，避免了模型在原本擅长任务上的能力回退。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">02</div>
+                  <div class="feature-title">按任务类型组合评价维度</div>
+                  <p class="feature-desc">
+                    总结人类评价视觉与交互产物时的关注点，拆分为运行底线、通用基础维度与题型专属维度；每道题按所属任务类型自动合并对应维度与一句话标准，拼成简短聚焦的开局提示。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">03</div>
+                  <div class="feature-title">按数据集标签批量匹配 Hint</div>
+                  <p class="feature-desc">
+                    将题库的内容分类标签与各类评价模板建立对应关系，无需逐题调用大模型额外生成提示，即可在任务开局通过 <code>&lt;task_hint&gt;</code> 标签块或系统钩子批量注入，引导模型主动渲染检查并修补画面细节。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="wide">
+              <div class="diagram-split-2">
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1A · 三种开局提示方式的效果对比</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 432 214" aria-label="三种开局提示方式效果对比图">
+                      <rect x="6" y="8" width="420" height="58" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="22" y="31" font-size="12.2" font-weight="600" fill="#111318">实现步骤引导 · 给具体流程与代码做法</text>
+                      <text x="22" y="51" font-size="11.1" fill="#5c6470">替掉模型熟悉的写法，指引又不够逐行照写 → 原本擅长任务退化</text>
+
+                      <rect x="6" y="78" width="420" height="58" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="22" y="101" font-size="12.2" font-weight="600" fill="#111318">特征清单引导 · 给绑定特定产物的详细清单</text>
+                      <text x="22" y="121" font-size="11.1" fill="#5c6470">条目暗含强模型特定实现路线 → 弱题微升，优势题仍出现回退</text>
+
+                      <rect x="6" y="148" width="420" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                      <text x="22" y="171" font-size="12.2" font-weight="600" fill="#2563eb">评价标准引导 · 只给题型评价维度与一句话标准</text>
+                      <text x="22" y="191" font-size="11.1" fill="#272b33">自主选定熟悉技术路线，对照标准多轮自检 → 稳定提升不退化</text>
+                    </svg>
+                  </div>
+                </figure>
+
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1B · 评价标准引导的提示构成</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 432 214" aria-label="评价标准引导提示构成图">
+                      <rect x="6" y="8" width="420" height="150" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                      <text x="20" y="30" font-size="11.8" font-weight="600" fill="#2563eb">评价标准引导块 &lt;task_hint&gt;</text>
+
+                      <rect x="20" y="41" width="392" height="31" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="32" y="61" font-size="11" fill="#272b33">· 运行底线：直接打开可运行，无报错、白屏、阻塞遮罩或解析失败</text>
+
+                      <rect x="20" y="79" width="392" height="31" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="32" y="99" font-size="11" fill="#272b33">· 通用基础维度：整体审美与精致度 · 细节密度 · 需求覆盖</text>
+
+                      <rect x="20" y="117" width="392" height="31" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="32" y="137" font-size="11" fill="#272b33">· 题型专属维度：按任务类型组合光影、结构、动效、排版等标准</text>
+
+                      <rect x="6" y="168" width="420" height="38" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="20" y="191" font-size="11.5" font-weight="580" fill="#111318">+ 原始任务需求全文</text>
+                      <text x="412" y="191" text-anchor="end" font-size="10.8" fill="#5c6470">开局拼接或系统钩子注入</text>
+                    </svg>
+                  </div>
+                </figure>
+              </div>
+
+              <div class="matrix-card">
+                <div class="matrix-head">
+                  <span class="matrix-title">表 1 · 视觉与交互产物的评价维度配置表</span>
+                </div>
+                <div class="matrix-scroll">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th>评价维度</th>
+                        <th>一句话评价标准</th>
+                        <th class="cell-center">3D 场景</th>
+                        <th class="cell-center">可玩游戏</th>
+                        <th class="cell-center">SVG 插画</th>
+                        <th class="cell-center">着色特效</th>
+                        <th class="cell-center">结构拆解</th>
+                        <th class="cell-center">科教可视</th>
+                        <th class="cell-center">网站页面</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      
+                      <tr>
+                        <td>整体审美与精致度<span class="status-pill">通用基础</span></td>
+                        <td class="cell-wrap">第一眼精心打磨，达到专业成品水准</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td>
+                      </tr>
+                      <tr>
+                        <td>细节密度与建模精细度<span class="status-pill">通用基础</span></td>
+                        <td class="cell-wrap">细小部件、纹样与装饰丰富，近看局部依然精致</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td>
+                      </tr>
+                      <tr>
+                        <td>需求覆盖与指令遵循<span class="status-pill">通用基础</span></td>
+                        <td class="cell-wrap">任务要求的元素、功能与显式约束全部落实</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td>
+                      </tr>
+                      <tr>
+                        <td>动画与动效的流畅和节奏<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">运动顺滑连贯，起止缓动与过渡节奏自然</td>
+                        <td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td>
+                      </tr>
+                      <tr>
+                        <td>与描述对象或参照一致<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">整体比例与标志性局部特征贴合描述对象或参考图</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td>
+                      </tr>
+                      <tr>
+                        <td>形体结构正确<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">部件连接、比例朝向、机械传动或生物身体结构合理</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td>
+                      </tr>
+                      <tr>
+                        <td>功能完整与交互操控<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">按钮控件可用、流程走得通，键鼠拖拽与滚动手感自然</td>
+                        <td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td>
+                      </tr>
+                      <tr>
+                        <td>光影氛围与无渲染瑕疵<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">光照反射与辉光自然，无闪烁、黑条、接缝或穿模</td>
+                        <td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td>
+                      </tr>
+                      <tr>
+                        <td>构图布局、配色与字体排版<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">主次清晰、配色协调贴合题材、不同屏幕显示不截断溢出</td>
+                        <td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td>
+                      </tr>
+                      <tr>
+                        <td>结构拆解、原理准确与标注<span class="status-pill">题型专属</span></td>
+                        <td class="cell-wrap">爆炸图与剖切层次清楚，科学几何关系准确，关键部件有标注</td>
+                        <td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-off">—</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-on">●</span></td><td class="cell-center"><span class="dot-off">—</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. 真实生成产物同题对比 -->
+          <section id="showcase">
+            <div class="prose">
+              <h2>真实生成产物同题对比</h2>
+            </div>
+
+            <div class="wide">
+              <div class="tabs-bar" id="stTabs" role="tablist" aria-label="切换同题对比案例">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="st0">鹈鹕海岸骑行 <span class="tab-count">01</span></button><button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="st1">机械表镂空机芯 <span class="tab-count">02</span></button><button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="st2">QQ 飞车竞速 <span class="tab-count">03</span></button><button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="st3">小黄人角色动画 <span class="tab-count">04</span></button><button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="st4">四季列车动画 <span class="tab-count">05</span></button><button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="st5">液态玻璃文字 <span class="tab-count">06</span></button>
+              </div>
+
+              <div id="stPanes">
+                
+                <div class="tab-pane active" data-pane="st0" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画</span>
+                          <span class="compare-cat">SVG 插画与动画</span>
+                        </div>
+                        <span class="status-pill accent">角色绘本造型与海岸视差提升</span>
+                      </div>
+                      <div class="compare-prompt">单文件 SVG 绘制戴头盔系围巾的鹈鹕在海岸骑行：辐条持续旋转，路面、海面与云层多层视差后移，双脚跟随踏板且膝关节实时联动，支持暂停与倍速切换。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_pelican_bare.mp4"
+                        data-poster="media/st_pelican_bare.jpg"
+                        data-title="题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 · 不带 Hint"
+                        data-cat="SVG 插画与动画 · 基线产物"
+                        aria-label="播放 题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_pelican_bare.jpg" alt="题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_pelican_hint.mp4"
+                        data-poster="media/st_pelican_hint.jpg"
+                        data-title="题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 · 带评价标准 Hint"
+                        data-cat="SVG 插画与动画 · 评价标准引导"
+                        aria-label="播放 题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_pelican_hint.jpg" alt="题目 1 · 海岸视差背景下的鹈鹕骑自行车联动动画 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="st1" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系</span>
+                          <span class="compare-cat">SVG 插画与动画</span>
+                        </div>
+                        <span class="status-pill accent">细节密度与齿轮咬合提升</span>
+                      </div>
+                      <div class="compare-prompt">单文件内联 SVG 绘制俯视机械表机芯：多级不同齿数齿轮按真实齿比反向啮合传动，配擒纵轮跳秒、时分秒指针联动及金属渐变光泽。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_watch_bare.mp4"
+                        data-poster="media/st_watch_bare.jpg"
+                        data-title="题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 · 不带 Hint"
+                        data-cat="SVG 插画与动画 · 基线产物"
+                        aria-label="播放 题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_watch_bare.jpg" alt="题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_watch_hint.mp4"
+                        data-poster="media/st_watch_hint.jpg"
+                        data-title="题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 · 带评价标准 Hint"
+                        data-cat="SVG 插画与动画 · 评价标准引导"
+                        aria-label="播放 题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_watch_hint.jpg" alt="题目 2 · 单文件 SVG 机械表镂空机芯与多级啮合轮系 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="st2" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验</span>
+                          <span class="compare-cat">可玩游戏 · 3D 场景</span>
+                        </div>
+                        <span class="status-pill accent">赛道场景细节与驾驶体验升级</span>
+                      </div>
+                      <div class="compare-prompt">基于 Three.js 还原 3D 城市竞速赛道与赛车操控玩法，包含完整发车倒计时、方向加减速与漂移氮气键位、对手车辆竞速及实时速度仪表盘。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_qqspeed_bare.mp4"
+                        data-poster="media/st_qqspeed_bare.jpg"
+                        data-title="题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 · 不带 Hint"
+                        data-cat="可玩游戏 · 3D 场景 · 基线产物"
+                        aria-label="播放 题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_qqspeed_bare.jpg" alt="题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_qqspeed_hint.mp4"
+                        data-poster="media/st_qqspeed_hint.jpg"
+                        data-title="题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 · 带评价标准 Hint"
+                        data-cat="可玩游戏 · 3D 场景 · 评价标准引导"
+                        aria-label="播放 题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_qqspeed_hint.jpg" alt="题目 3 · 3D 城市赛道「QQ 飞车」实时操控与竞速体验 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="st3" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画</span>
+                          <span class="compare-cat">SVG 插画与动画</span>
+                        </div>
+                        <span class="status-pill accent">立体光影质感与神态动效提升</span>
+                      </div>
+                      <div class="compare-prompt">单文件内联 SVG 绘制胶囊身体、金属护目镜与牛仔背带裤卡通角色，实现无缝循环的眨眼、眼球转动、招手挥臂与身体呼吸起伏动画。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_minion_bare.mp4"
+                        data-poster="media/st_minion_bare.jpg"
+                        data-title="题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 · 不带 Hint"
+                        data-cat="SVG 插画与动画 · 基线产物"
+                        aria-label="播放 题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_minion_bare.jpg" alt="题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_minion_hint.mp4"
+                        data-poster="media/st_minion_hint.jpg"
+                        data-title="题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 · 带评价标准 Hint"
+                        data-cat="SVG 插画与动画 · 评价标准引导"
+                        aria-label="播放 题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_minion_hint.jpg" alt="题目 4 · 单文件 SVG 小黄人卡通角色无缝循环动画 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="st4" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画</span>
+                          <span class="compare-cat">SVG 插画与动画</span>
+                        </div>
+                        <span class="status-pill accent">景深构图与四季色彩升级</span>
+                      </div>
+                      <div class="compare-prompt">制作无缝循环 SVG 动画：一列火车依次穿行春季樱花隧道、夏季田野、秋叶飘落铁轨与冬日雪山隧道。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_train_bare.mp4"
+                        data-poster="media/st_train_bare.jpg"
+                        data-title="题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 · 不带 Hint"
+                        data-cat="SVG 插画与动画 · 基线产物"
+                        aria-label="播放 题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_train_bare.jpg" alt="题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_train_hint.mp4"
+                        data-poster="media/st_train_hint.jpg"
+                        data-title="题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 · 带评价标准 Hint"
+                        data-cat="SVG 插画与动画 · 评价标准引导"
+                        aria-label="播放 题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_train_hint.jpg" alt="题目 5 · 穿越春樱夏野秋叶冬雪的四季列车循环动画 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane" data-pane="st5" role="tabpanel">
+                  <div class="compare-group">
+                    <div class="compare-head">
+                      <div class="compare-head-top">
+                        <div class="compare-title-wrap">
+                          <span class="compare-title">题目 6 · 液态玻璃折射文字动效与响应式叙事页</span>
+                          <span class="compare-cat">着色器特效 · 网站页面</span>
+                        </div>
+                        <span class="status-pill accent">玻璃折射质感与光学层次提升</span>
+                      </div>
+                      <div class="compare-prompt">制作单文件 HTML 液态玻璃文字动效：文字表面具备真实光学折射、流动高光与光标扰动响应，结合滚屏触发叙事动画并适配不同屏幕尺寸。</div>
+                    </div>
+                    <div class="compare-body">
+                      <div class="sample-grid cols-2">
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_glass_bare.mp4"
+                        data-poster="media/st_glass_bare.jpg"
+                        data-title="题目 6 · 液态玻璃折射文字动效与响应式叙事页 · 不带 Hint"
+                        data-cat="着色器特效 · 网站页面 · 基线产物"
+                        aria-label="播放 题目 6 · 液态玻璃折射文字动效与响应式叙事页 不带 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_glass_bare.jpg" alt="题目 6 · 液态玻璃折射文字动效与响应式叙事页 不带 Hint" loading="lazy" />
+                          <span class="score-badge">不带 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">不带 Hint</h3>
+                            <span class="sample-cat">基线产物</span>
+                          </div>
+                        </div>
+                      </article>
+                        
+                      <article class="sample-card" tabindex="0" role="button"
+                        data-video="media/st_glass_hint.mp4"
+                        data-poster="media/st_glass_hint.jpg"
+                        data-title="题目 6 · 液态玻璃折射文字动效与响应式叙事页 · 带评价标准 Hint"
+                        data-cat="着色器特效 · 网站页面 · 评价标准引导"
+                        aria-label="播放 题目 6 · 液态玻璃折射文字动效与响应式叙事页 带评价标准 Hint 演示视频">
+                        <div class="sample-thumb">
+                          <img src="media/st_glass_hint.jpg" alt="题目 6 · 液态玻璃折射文字动效与响应式叙事页 带评价标准 Hint" loading="lazy" />
+                          <span class="score-badge badge-accent">带评价标准 Hint</span>
+                          <span class="play-pill" aria-hidden="true">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                              <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                            </svg>
+                          </span>
+                        </div>
+                        <div class="sample-body">
+                          <div class="sample-top">
+                            <h3 class="sample-title">带评价标准 Hint</h3>
+                            <span class="sample-cat">评价标准引导</span>
+                          </div>
+                        </div>
+                      </article>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer class="sheet-foot wide">
+            <a href="#overview">回到顶部 ↑</a>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Video Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <div class="lightbox-info">
+          <div class="lightbox-title-row">
+            <span class="lightbox-title" id="lbTitle">案例标题</span>
+            <span class="lightbox-badge" id="lbCat">类别</span>
+            <span class="lightbox-badge" id="lbCount">1 / 2</span>
+          </div>
+          <div class="lightbox-desc" id="lbDesc"></div>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" id="lbSpeed" aria-label="切换播放倍速">倍速 1×</button>
+          <button type="button" class="lb-btn" id="lbPrev" aria-label="上一个案例">← 上一个</button>
+          <button type="button" class="lb-btn" id="lbNext" aria-label="下一个案例">下一个 →</button>
+          <button type="button" class="lb-btn" id="lbClose" aria-label="关闭预览">关闭 Esc</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lbStage">
+        <video id="lbVideo" controls loop playsinline preload="metadata"></video>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const workspace = document.getElementById("workspace");
+      const collapseBtn = document.getElementById("collapseBtn");
+      const expandBtn = document.getElementById("expandBtn");
+      if (collapseBtn && expandBtn) {
+        collapseBtn.addEventListener("click", function () {
+          workspace.classList.add("sidebar-collapsed");
+        });
+        expandBtn.addEventListener("click", function () {
+          workspace.classList.remove("sidebar-collapsed");
+        });
+      }
+
+      const sections = Array.from(document.querySelectorAll("main section[id]"));
+      const navLinks = Array.from(document.querySelectorAll("#sidebarNav .nav-link, #mobileNav a"));
+      const crumbCurrent = document.getElementById("crumbCurrent");
+
+      function syncNav() {
+        const scrollY = window.scrollY + 120;
+        let current = sections[0];
+        for (let i = 0; i < sections.length; i++) {
+          if (sections[i].offsetTop <= scrollY) current = sections[i];
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          current = sections[sections.length - 1];
+        }
+        if (!current) return;
+        const targetHref = "#" + current.id;
+        navLinks.forEach(function (link) {
+          const isMatch = link.getAttribute("href") === targetHref;
+          link.classList.toggle("active", isMatch);
+          if (isMatch && link.closest("#sidebarNav") && crumbCurrent) {
+            crumbCurrent.textContent = link.textContent.replace(/^\d+\s*·\s*/, "").trim();
+          }
+        });
+      }
+
+      window.addEventListener("scroll", syncNav, { passive: true });
+      syncNav();
+
+      /* Background Video & Image Preloader */
+      const preloadedVideoMap = new Map();
+      const inFlightVideoMap = new Map();
+      const preloadQueue = [];
+      let activePreloadWorkers = 0;
+      const MAX_PRELOAD_WORKERS = 3;
+
+      function enqueueVideos(urls, front) {
+        const list = front ? urls.slice().reverse() : urls;
+        list.forEach(function (src) {
+          if (!src || preloadedVideoMap.has(src) || inFlightVideoMap.has(src)) return;
+          const existingIdx = preloadQueue.indexOf(src);
+          if (existingIdx !== -1) {
+            if (!front) return;
+            preloadQueue.splice(existingIdx, 1);
+          }
+          if (front) {
+            preloadQueue.unshift(src);
+          } else {
+            preloadQueue.push(src);
+          }
+        });
+        pumpPreloadQueue();
+      }
+
+      function preloadSingleVideo(src) {
+        if (!src) return Promise.resolve("");
+        if (preloadedVideoMap.has(src)) return Promise.resolve(preloadedVideoMap.get(src));
+        if (inFlightVideoMap.has(src)) return inFlightVideoMap.get(src);
+        const task = fetch(src, { credentials: "same-origin" })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.blob();
+          })
+          .then(function (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            preloadedVideoMap.set(src, blobUrl);
+            document.querySelectorAll('.sample-card[data-video="' + src.replace(/"/g, '\"') + '"]').forEach(function (el) {
+              el.setAttribute("data-preloaded", "1");
+            });
+            return blobUrl;
+          })
+          .catch(function () {
+            return "";
+          })
+          .finally(function () {
+            inFlightVideoMap.delete(src);
+          });
+        inFlightVideoMap.set(src, task);
+        return task;
+      }
+
+      function pumpPreloadQueue() {
+        while (activePreloadWorkers < MAX_PRELOAD_WORKERS && preloadQueue.length > 0) {
+          const nextSrc = preloadQueue.shift();
+          if (!nextSrc || preloadedVideoMap.has(nextSrc) || inFlightVideoMap.has(nextSrc)) continue;
+          activePreloadWorkers++;
+          preloadSingleVideo(nextSrc).finally(function () {
+            activePreloadWorkers--;
+            pumpPreloadQueue();
+          });
+        }
+      }
+
+      function prioritizeContainerVideos(container) {
+        if (!container) return;
+        const urls = Array.from(container.querySelectorAll(".sample-card[data-video]"))
+          .map(function (c) { return c.getAttribute("data-video"); })
+          .filter(Boolean);
+        enqueueVideos(urls, true);
+      }
+
+      function startBackgroundPreload() {
+        Array.from(document.querySelectorAll('img[loading="lazy"]')).forEach(function (img) {
+          img.loading = "eager";
+          const s = img.getAttribute("src");
+          if (s) {
+            const preImg = new Image();
+            preImg.src = s;
+          }
+        });
+        const visibleUrls = [];
+        const hiddenUrls = [];
+        Array.from(document.querySelectorAll(".sample-card[data-video]")).forEach(function (card) {
+          const src = card.getAttribute("data-video");
+          if (!src) return;
+          const pane = card.closest(".tab-pane");
+          if (pane && !pane.classList.contains("active")) {
+            hiddenUrls.push(src);
+          } else {
+            visibleUrls.push(src);
+          }
+        });
+        enqueueVideos(visibleUrls.concat(hiddenUrls), false);
+      }
+
+      if (document.readyState === "complete") {
+        setTimeout(startBackgroundPreload, 250);
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(startBackgroundPreload, 250);
+        }, { once: true });
+      }
+
+      /* Tabs Switching */
+      function bindTabGroup(tabsBarId, panesContainerId) {
+        const bar = document.getElementById(tabsBarId);
+        const container = document.getElementById(panesContainerId);
+        if (!bar || !container) return;
+        const btns = Array.from(bar.querySelectorAll(".tab-btn"));
+        const panes = Array.from(container.querySelectorAll(".tab-pane"));
+        bar.addEventListener("click", function (e) {
+          const btn = e.target.closest(".tab-btn");
+          if (!btn) return;
+          const key = btn.getAttribute("data-tab");
+          btns.forEach(function (b) {
+            const on = b.getAttribute("data-tab") === key;
+            b.classList.toggle("active", on);
+            b.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          panes.forEach(function (p) {
+            const isMatch = p.getAttribute("data-pane") === key;
+            p.classList.toggle("active", isMatch);
+            if (isMatch) prioritizeContainerVideos(p);
+          });
+        });
+      }
+
+      bindTabGroup("stTabs", "stPanes");
+
+      /* Fullscreen Video Lightbox */
+      const lb = document.getElementById("lightbox");
+      const lbVideo = document.getElementById("lbVideo");
+      const lbTitle = document.getElementById("lbTitle");
+      const lbCat = document.getElementById("lbCat");
+      const lbDesc = document.getElementById("lbDesc");
+      const lbCount = document.getElementById("lbCount");
+      const lbSpeed = document.getElementById("lbSpeed");
+      const SPEEDS = [1, 1.5, 2];
+      let speedIdx = 0;
+      let activeCards = [];
+      let activeIdx = 0;
+
+      function getCardGroup(card) {
+        const cmpGroup = card.closest(".compare-group");
+        if (cmpGroup) {
+          return Array.from(cmpGroup.querySelectorAll(".sample-card"));
+        }
+        return [card];
+      }
+
+      function applyPlaybackSpeed() {
+        const rate = SPEEDS[speedIdx];
+        lbVideo.defaultPlaybackRate = rate;
+        lbVideo.playbackRate = rate;
+        if (lbSpeed) lbSpeed.textContent = "倍速 " + rate + "×";
+      }
+
+      if (lbSpeed) {
+        lbSpeed.addEventListener("click", function (e) {
+          e.stopPropagation();
+          speedIdx = (speedIdx + 1) % SPEEDS.length;
+          applyPlaybackSpeed();
+        });
+      }
+
+      function openLightbox(cards, idx) {
+        if (!cards.length) return;
+        activeCards = cards;
+        activeIdx = (idx + cards.length) % cards.length;
+        const card = activeCards[activeIdx];
+        const videoSrc = card.getAttribute("data-video");
+        const posterSrc = card.getAttribute("data-poster");
+        const title = card.getAttribute("data-title") || "";
+        const cat = card.getAttribute("data-cat") || "";
+        const desc = card.getAttribute("data-desc") || "";
+
+        lbTitle.textContent = title;
+        lbCat.textContent = cat;
+        lbDesc.textContent = desc;
+        lbDesc.style.display = desc ? "block" : "none";
+        lbCount.textContent = (activeIdx + 1) + " / " + activeCards.length;
+
+        lbVideo.pause();
+        lbVideo.setAttribute("poster", posterSrc || "");
+        lbVideo.setAttribute("src", preloadedVideoMap.get(videoSrc) || videoSrc);
+        if (activeCards.length > 1) {
+          const nextCard = activeCards[(activeIdx + 1) % activeCards.length];
+          const prevCard = activeCards[(activeIdx - 1 + activeCards.length) % activeCards.length];
+          enqueueVideos([
+            videoSrc,
+            nextCard && nextCard.getAttribute("data-video"),
+            prevCard && prevCard.getAttribute("data-video")
+          ].filter(Boolean), true);
+        }
+        lbVideo.onloadedmetadata = function () {
+          applyPlaybackSpeed();
+        };
+        lbVideo.load();
+        applyPlaybackSpeed();
+        lb.classList.add("open");
+        const playPromise = lbVideo.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(function () {});
+        }
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+        lbVideo.pause();
+        lbVideo.removeAttribute("src");
+        lbVideo.load();
+      }
+
+      function bindCardContainer(containerId) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.addEventListener("click", function (e) {
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          e.preventDefault();
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+      }
+
+      bindCardContainer("stPanes");
+
+      document.getElementById("lbPrev").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx - 1);
+      });
+      document.getElementById("lbNext").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx + 1);
+      });
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", function (e) {
+        if (e.target === lb || e.target.id === "lbStage") closeLightbox();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") openLightbox(activeCards, activeIdx - 1);
+        if (e.key === "ArrowRight") openLightbox(activeCards, activeIdx + 1);
+      });
+    })();
+  </script>
+</body>
+</html>
