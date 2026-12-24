@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ERNIE Trace：Agent 数据生产、质检与评测平台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Cpath d='M16.3 17.2L21.3 22.6' stroke='%232563EB' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11' stroke='%23111318' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    /* =========================================================================
+       Antigravity Light Workspace × Minimalist Product Narrative
+       >95% Monochrome White/Gray + Single Restrained Blue Accent (#2563EB)
+       ========================================================================= */
+    :root {
+      --shell-bg: #f7f7f8;
+      --sidebar-active: #e6e6e9;
+      --sidebar-hover: #ececef;
+      --sheet-bg: #ffffff;
+      --surface: #fafafb;
+      --surface-subtle: #f3f4f6;
+
+      --ink: #111318;
+      --ink-body: #272b33;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --border-soft: #f1f2f5;
+
+      --accent: #2563eb;
+      --accent-tint: #eff4ff;
+      --accent-border: #c7d9fd;
+
+      --status-green: #22c55e;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+      --sidebar-w: 232px;
+      --prose-w: 960px;
+      --wide-w: 960px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--shell-bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--ink-body);
+      background: var(--shell-bg);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    /* =========================================================================
+       Antigravity Shell Layout (Fixed Soft-Gray Rail + Rounded Pure-White Sheet)
+       ========================================================================= */
+    .workspace {
+      display: flex;
+      min-height: 100vh;
+      background: var(--shell-bg);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 10px 14px 12px;
+      background: var(--shell-bg);
+      transition: width 0.2s ease, padding 0.2s ease, opacity 0.16s ease;
+      overflow: hidden;
+    }
+
+    .workspace.sidebar-collapsed .sidebar {
+      width: 0;
+      padding-left: 0;
+      padding-right: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 36px;
+      padding: 0 6px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 580;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-secondary);
+      transition: background 0.14s ease, color 0.14s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-group-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      font-weight: 450;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      background: var(--sidebar-active);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    .sidebar-foot {
+      padding: 12px 10px 2px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--status-green);
+      flex-shrink: 0;
+    }
+
+    /* Main White Sheet */
+    .sheet-wrap {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px 10px 2px;
+    }
+
+    .workspace.sidebar-collapsed .sheet-wrap {
+      padding-left: 10px;
+    }
+
+    .sheet {
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 14px;
+      min-height: calc(100vh - 18px);
+    }
+
+    .sheet-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 46px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-soft);
+      border-radius: 14px 14px 0 0;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+    }
+
+    .sheet-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expand-btn {
+      display: none;
+    }
+
+    .workspace.sidebar-collapsed .expand-btn {
+      display: inline-flex;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .breadcrumb span.sep {
+      margin: 0 6px;
+      color: var(--ink-muted);
+    }
+
+    .sheet-bar-right {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .sheet-body {
+      max-width: calc(var(--wide-w) + 88px);
+      margin: 0 auto;
+      padding: 52px 44px 96px;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    .wide {
+      max-width: var(--wide-w);
+    }
+
+    /* =========================================================================
+       Typography & Spacing
+       ========================================================================= */
+    .eyebrow {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 3.1vw, 34px);
+      font-weight: 580;
+      line-height: 1.32;
+      letter-spacing: -0.022em;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+
+    .hero-sub {
+      font-size: clamp(19px, 2.2vw, 23px);
+      font-weight: 480;
+      line-height: 1.38;
+      letter-spacing: -0.018em;
+      color: var(--ink-secondary);
+      margin-bottom: 20px;
+    }
+
+    .lead {
+      font-size: 16.5px;
+      line-height: 1.75;
+      color: var(--ink-body);
+      margin-bottom: 30px;
+    }
+
+    /* Minimal Frameless KPI Row */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 34px;
+    }
+
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 25px;
+      font-weight: 580;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .kpi-val.blue {
+      color: var(--accent);
+    }
+
+    .kpi-cap {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.4;
+    }
+
+    /* Section Hierarchy */
+    section {
+      scroll-margin-top: 70px;
+    }
+
+    section + section {
+      margin-top: 84px;
+      padding-top: 42px;
+      border-top: 1px solid var(--border);
+    }
+
+    .sec-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--accent);
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    h2 {
+      font-size: 25px;
+      font-weight: 560;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+
+    .section-intro {
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--ink-secondary);
+      margin-bottom: 32px;
+    }
+
+    strong {
+      font-weight: 560;
+      color: var(--ink);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 1.5px 5px;
+      border-radius: 4px;
+    }
+
+    /* =========================================================================
+       Clean Hairline Feature Grid (Zero Heavy Card Boxes)
+       ========================================================================= */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 36px;
+      margin-bottom: 34px;
+    }
+
+    .feature-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px 28px;
+    }
+
+    .feature-item {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .feature-item.span-2 {
+      grid-column: 1 / -1;
+    }
+
+    .feature-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .feature-idx {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .feature-title {
+      font-size: 15.5px;
+      font-weight: 560;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .feature-desc {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: var(--ink-body);
+    }
+
+    /* =========================================================================
+       SVG Principle Diagram Frames
+       ========================================================================= */
+    .diagram-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .diagram-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 18px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .diagram-title {
+      font-weight: 550;
+      color: var(--ink);
+    }
+
+    .diagram-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .diagram-body {
+      padding: 20px 22px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .diagram-body svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .diagram-cap {
+      padding: 11px 18px;
+      border-top: 1px solid var(--border-soft);
+      background: #ffffff;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    /* Footer */
+    .sheet-foot {
+      margin-top: 76px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================================================
+       Platform Screenshots Gallery & Lightbox
+       ========================================================================= */
+    .screen-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .screen-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen-card:hover {
+      border-color: #cbd5e1;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .screen-card.full {
+      grid-column: span 2;
+    }
+
+    .screen-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      background: #ffffff;
+    }
+
+    .screen-name {
+      font-size: 14px;
+      font-weight: 580;
+      color: var(--ink);
+    }
+
+    .screen-hint {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      text-align: right;
+    }
+
+    .screen-shot {
+      background: var(--surface);
+      line-height: 0;
+    }
+
+    .screen-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Fullscreen Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 17, 22, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 32px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-top {
+      width: 100%;
+      max-width: 1360px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #f8fafc;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+
+    .lightbox-caption {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-caption strong {
+      font-weight: 580;
+      font-size: 15px;
+      color: #ffffff;
+    }
+
+    .lightbox-caption span {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .lightbox-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lb-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .lightbox-stage {
+      max-width: 1360px;
+      max-height: calc(100vh - 110px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: calc(100vh - 110px);
+      width: auto;
+      height: auto;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      background: #ffffff;
+    }
+
+    @media (max-width: 1024px) {
+      .screen-grid {
+        grid-template-columns: 1fr;
+      }
+      .screen-card.full {
+        grid-column: auto;
+      }
+      .screen-bar {
+        flex-direction: column;
+        gap: 4px;
+      }
+      .screen-hint {
+        text-align: left;
+      }
+    }
+
+    .sheet-foot a {
+      color: var(--ink-secondary);
+      text-decoration: none;
+    }
+
+    .sheet-foot a:hover {
+      color: var(--ink);
+    }
+
+    /* =========================================================================
+       Responsive Rules
+       ========================================================================= */
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 1024px) {
+      .sidebar {
+        display: none;
+      }
+      .sheet-wrap {
+        padding: 0;
+      }
+      .sheet {
+        border-radius: 0;
+        border: none;
+        min-height: 100vh;
+      }
+      .sheet-bar {
+        border-radius: 0;
+        padding: 0 18px;
+      }
+      .expand-btn {
+        display: none !important;
+      }
+      .sheet-bar-right {
+        display: none;
+      }
+      .mobile-nav {
+        display: flex;
+        gap: 16px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        background: var(--shell-bg);
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-nav a {
+        font-size: 13px;
+        color: var(--ink-secondary);
+        text-decoration: none;
+        white-space: nowrap;
+        font-weight: 500;
+      }
+      .mobile-nav a.active {
+        color: var(--ink);
+      }
+      .sheet-body {
+        padding: 36px 20px 72px;
+      }
+      .kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .feature-grid,
+      .feature-grid.cols-3 {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .feature-item.span-2 {
+        grid-column: auto;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .diagram-body svg {
+        min-width: 680px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace" id="workspace">
+    <!-- ===================================================================
+         Antigravity Quiet Left Sidebar
+         =================================================================== -->
+    <aside class="sidebar" aria-label="文档导航">
+      <div>
+        <div class="sidebar-top">
+          <a href="#overview" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7.2" fill="#FFFFFF" stroke="#111318" stroke-width="2.3"/>
+              <path d="M16.3 17.2L21.3 22.6" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11" stroke="#111318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>ERNIE Trace</span>
+          </a>
+          <button class="icon-btn" id="collapseBtn" title="收起目录" aria-label="收起目录">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="sidebarNav">
+          <div>
+            <div class="nav-group-label">概览</div>
+            <ul class="nav-list">
+              <li><a href="#overview" class="nav-link active">平台概览</a></li>
+            </ul>
+          </div>
+          <div>
+            <div class="nav-group-label">核心功能模块</div>
+            <ul class="nav-list">
+              <li><a href="#production" class="nav-link">01 · 数据生产</a></li>
+              <li><a href="#qc" class="nav-link">02 · 数据质检</a></li>
+              <li><a href="#web-eval" class="nav-link">03 · 网页浏览与产物评测</a></li>
+              <li><a href="#mcp" class="nav-link">04 · AI 原生与 Agent 操作</a></li>
+              <li><a href="#screens" class="nav-link">05 · 平台界面实景</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         Pure White Main Sheet
+         =================================================================== -->
+    <div class="sheet-wrap">
+      <main class="sheet">
+        <header class="sheet-bar">
+          <div class="sheet-bar-left">
+            <button class="icon-btn expand-btn" id="expandBtn" title="展开目录" aria-label="展开目录">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+            </button>
+            <div class="breadcrumb">
+              <strong>ERNIE Trace</strong><span class="sep">/</span><span id="crumbCurrent">平台概览</span>
+            </div>
+          </div>
+        </header>
+
+        <nav class="mobile-nav" id="mobileNav" aria-label="章节跳转">
+          <a href="#overview" class="active">平台概览</a>
+          <a href="#production">01 数据生产</a>
+          <a href="#qc">02 数据质检</a>
+          <a href="#web-eval">03 网页浏览与评测</a>
+          <a href="#mcp">04 AI 原生操作</a>
+          <a href="#screens">05 界面实景</a>
+        </nav>
+
+        <div class="sheet-body">
+          <!-- ===============================================================
+               0. 平台概览
+               =============================================================== -->
+          <section id="overview">
+            <div class="prose">
+              <h1>ERNIE Trace：Agent 数据生产、质检与评测平台</h1>
+              <p class="lead">
+                一套平台串起大规模多框架轨迹抓取、自动化数据提纯、网页产物秒开交互浏览与产物验收，并采用 AI 原生设计，支持外部 Coding Agent 通过内嵌 MCP 自主完成全平台所有操作。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="kpi-strip">
+                <div>
+                  <div class="kpi-val">870万+</div>
+                  <div class="kpi-cap">累计轨迹产物</div>
+                </div>
+                <div>
+                  <div class="kpi-val">1.14T</div>
+                  <div class="kpi-cap">记录消耗 Token</div>
+                </div>
+                <div>
+                  <div class="kpi-val">13种</div>
+                  <div class="kpi-cap">适配 Agent 框架</div>
+                </div>
+                <div>
+                  <div class="kpi-val">100+</div>
+                  <div class="kpi-cap">接入可用模型</div>
+                </div>
+              </div>
+
+              <!-- 图 0：平台横向四模块主链路总览图 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 0 · ERNIE Trace 四大功能模块协同总览</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 232" aria-label="ERNIE Trace 横向四模块主链路总览图">
+                    <defs>
+                      <marker id="arr0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Input Node (Outer Neutral) -->
+                    <rect x="10" y="22" width="138" height="94" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="79" y="50" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">任务与环境输入</text>
+                    <text x="79" y="74" text-anchor="middle" font-size="12" fill="#5c6470">代码仓库与题集</text>
+                    <text x="79" y="94" text-anchor="middle" font-size="12" fill="#5c6470">容器镜像与模型配比</text>
+
+                    <line x1="148" y1="69" x2="174" y2="69" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr0)"/>
+
+                    <!-- Core Pipeline Modules 01 / 02 / 03 (Uniformly Highlighted in Blue) -->
+                    <rect x="176" y="16" width="156" height="106" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                    <text x="254" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#2563eb">01 · 数据生产</text>
+                    <text x="254" y="65" text-anchor="middle" font-size="12" fill="#272b33">多框架混合并发抓取</text>
+                    <text x="254" y="84" text-anchor="middle" font-size="12" fill="#272b33">侧路录轨与面具名映射</text>
+                    <text x="254" y="103" text-anchor="middle" font-size="12" fill="#272b33">状态码伪装与断点重放</text>
+
+                    <line x1="332" y1="69" x2="358" y2="69" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+
+                    <rect x="360" y="16" width="156" height="106" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                    <text x="438" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#2563eb">02 · 数据质检</text>
+                    <text x="438" y="65" text-anchor="middle" font-size="12" fill="#272b33">入库相似度自动去污</text>
+                    <text x="438" y="84" text-anchor="middle" font-size="12" fill="#272b33">多维算子拦截隐性缺陷</text>
+                    <text x="438" y="103" text-anchor="middle" font-size="12" fill="#272b33">思考还原与拓扑拆解</text>
+
+                    <line x1="516" y1="69" x2="542" y2="69" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+
+                    <rect x="544" y="16" width="156" height="106" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                    <text x="622" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#2563eb">03 · 浏览与评测</text>
+                    <text x="622" y="65" text-anchor="middle" font-size="12" fill="#272b33">热沙箱预热秒级认领</text>
+                    <text x="622" y="84" text-anchor="middle" font-size="12" fill="#272b33">智能启动与端口自愈</text>
+                    <text x="622" y="103" text-anchor="middle" font-size="12" fill="#272b33">反向隧道与双视口预览</text>
+
+                    <line x1="700" y1="69" x2="726" y2="69" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr0)"/>
+
+                    <!-- Output Node (Outer Neutral, matching Input Node) -->
+                    <rect x="728" y="22" width="142" height="94" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="799" y="50" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">高纯度训练交付</text>
+                    <text x="799" y="74" text-anchor="middle" font-size="12" fill="#5c6470">干净多轮对话轨迹</text>
+                    <text x="799" y="94" text-anchor="middle" font-size="12" fill="#5c6470">可预览产物与评测分</text>
+
+                    <!-- Upward MCP Control Connectors -->
+                    <line x1="254" y1="158" x2="254" y2="125" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0b)"/>
+                    <line x1="438" y1="158" x2="438" y2="125" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0b)"/>
+                    <line x1="622" y1="158" x2="622" y2="125" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0b)"/>
+
+                    <!-- Bottom Module 04 AI-Native Foundation (Core Platform Module -> Blue) -->
+                    <rect x="176" y="160" width="524" height="58" rx="9" fill="#eff4ff" stroke="#2563eb" stroke-width="1.3"/>
+                    <text x="438" y="184" text-anchor="middle" font-size="13" font-weight="580" fill="#2563eb">04 · AI 原生底座：通过内嵌 MCP 自主操控上述全平台模块</text>
+                    <text x="438" y="204" text-anchor="middle" font-size="12" fill="#272b33">140+ 原子操作 · 云端自解释技能指南 · 同源 Revision 防漂移门控</text>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               1. 数据生产
+               =============================================================== -->
+          <section id="production">
+            <div class="prose">
+              <h2>数据生产：多框架高并发抓取与高容错轨迹生成</h2>
+              <p class="section-intro">
+                把题目与代码仓投入平台，统一调度主流 Agent 框架执行原生多轮任务，在沙箱外侧路无损捕获模型思考与工具交互全貌。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">多 Harness 混合抓取与自动补跑</div>
+                  </div>
+                  <p class="feature-desc">
+                    统一适配 Claude Code、Codex、OpenHands、OpenCode 等主流框架多版本，支持跨数据集按权重混合派发，并按目标成功条数自动补跑缺口。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">独立侧路流式轨迹录制</div>
+                  </div>
+                  <p class="feature-desc">
+                    在沙箱外架设透明录制代理，API 密钥不进入沙箱，无需改动任何第三方框架源码即可完整捕获模型请求、响应、工具调用与思维链。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">03</span>
+                    <div class="feature-title">面具名机制</div>
+                  </div>
+                  <p class="feature-desc">
+                    启动严格校验模型名的框架时传入合法的官方家族面具名，请求经过代理时双向改写为真实自训或三方模型转发推理，落盘轨迹始终按真实模型名归档。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">04</span>
+                    <div class="feature-title">代理层自动重试与状态码伪装</div>
+                  </div>
+                  <p class="feature-desc">
+                    统一接管各推理网关五花八门的异常报错并执行固定间隔重试；重试耗尽时将杂乱错误伪装成目标框架最擅长优雅退避的状态码，避免长任务中途夭折。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">05</span>
+                    <div class="feature-title">自然结束检测</div>
+                  </div>
+                  <p class="feature-desc">
+                    框架退出码为 0 不等于任务真正完成。提交前自动检验末轮回复，精准识别口头宣布下一步却未发起工具调用等未完成即提前退出的异常样本并触发恢复。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">06</span>
+                    <div class="feature-title">多轮反馈闭环与确定性轨迹重放</div>
+                  </div>
+                  <p class="feature-desc">
+                    支持评测未达标时自动把反馈带入下一轮修改；长任务中断恢复后，在匹配前缀内直接重放已录回复并在新沙箱实跑工具，一旦分叉永久切回真实模型推理。
+                  </p>
+                </div>
+              </div>
+
+              <div class="diagram-stack">
+                <!-- 图 1A -->
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1A · 侧路录制、面具名双向改写与状态码伪装原理图</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 880 282" aria-label="侧路录制、面具名双向改写与状态码伪装原理图">
+                      <defs>
+                        <marker id="arr1a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                        </marker>
+                        <marker id="arr1ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                        </marker>
+                      </defs>
+
+                      <!-- Left Column: Sandbox (Outer Client -> Pure Neutral White/Gray) -->
+                      <rect x="12" y="14" width="214" height="254" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="119" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">隔离沙箱（无真实密钥）</text>
+
+                      <rect x="28" y="58" width="182" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="119" y="83" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">主流 Agent Harness</text>
+                      <text x="119" y="104" text-anchor="middle" font-size="12" fill="#5c6470">Claude Code / Codex 等</text>
+                      <text x="119" y="128" text-anchor="middle" font-size="12" fill="#5c6470">携带官方家族面具名发出</text>
+
+                      <rect x="28" y="166" width="182" height="84" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="119" y="191" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">无感接收响应与退避</text>
+                      <text x="119" y="213" text-anchor="middle" font-size="12" fill="#5c6470">回传字段已盖回面具名</text>
+                      <text x="119" y="232" text-anchor="middle" font-size="12" fill="#5c6470">失败只见标准退避状态码</text>
+
+                      <!-- Center Column: Sidecar Proxy (Core Platform Engine -> All 3 Items Uniformly Blue) -->
+                      <rect x="268" y="14" width="344" height="254" rx="10" fill="#ffffff" stroke="#111318" stroke-width="1.4"/>
+                      <text x="440" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">沙箱外侧路流式录制代理</text>
+
+                      <rect x="288" y="58" width="304" height="54" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="80" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">① 面具名 ↔ 真实模型名双向改写</text>
+                      <text x="440" y="100" text-anchor="middle" font-size="12" fill="#272b33">出站替换为自训或三方模型名 · 响应盖回面具名</text>
+
+                      <rect x="288" y="124" width="304" height="62" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="146" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">② 代理层自动重试与状态码伪装</text>
+                      <text x="440" y="165" text-anchor="middle" font-size="12" fill="#272b33">统一执行固定间隔重试 · 耗尽时将杂乱网关错误</text>
+                      <text x="440" y="180" text-anchor="middle" font-size="12" fill="#272b33">伪装成目标框架可优雅退避的限流/繁忙状态码</text>
+
+                      <rect x="288" y="198" width="304" height="54" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="220" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">③ 按真实模型名无损落盘完整轨迹</text>
+                      <text x="440" y="239" text-anchor="middle" font-size="12" fill="#272b33">完整捕获模型请求、响应、工具调用与思维链</text>
+
+                      <!-- Right Column: Upstream Gateway (Outer Upstream -> Pure Neutral White/Gray) -->
+                      <rect x="654" y="14" width="214" height="254" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="761" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">上游推理与多模型网关</text>
+
+                      <rect x="670" y="58" width="182" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="761" y="83" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">注入真实 API 密钥</text>
+                      <text x="761" y="105" text-anchor="middle" font-size="12" fill="#5c6470">按真实目标模型路由推理</text>
+                      <text x="761" y="126" text-anchor="middle" font-size="12" fill="#5c6470">统一承接 100+ 接入模型</text>
+
+                      <rect x="670" y="166" width="182" height="84" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="761" y="191" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">返回推理结果或异常</text>
+                      <text x="761" y="213" text-anchor="middle" font-size="12" fill="#5c6470">包含原始错误码与思维签名</text>
+                      <text x="761" y="232" text-anchor="middle" font-size="12" fill="#5c6470">回流侧路代理接管处理</text>
+
+                      <!-- Horizontal Flow Arrows -->
+                      <line x1="226" y1="90" x2="266" y2="90" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr1ab)"/>
+                      <line x1="612" y1="90" x2="652" y2="90" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr1ab)"/>
+                      <line x1="654" y1="208" x2="614" y2="208" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr1a)"/>
+                      <line x1="268" y1="208" x2="228" y2="208" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr1a)"/>
+                    </svg>
+                  </div>
+                  <figcaption class="diagram-cap">
+                    无需修改任何第三方 Agent 源码，通过面具名映射让任意自训或第三方模型运行在强校验顶尖框架上，同时阻断异常报错直接击穿长程任务。
+                  </figcaption>
+                </figure>
+
+                <!-- 图 1B -->
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1B · 自然结束检测与确定性轨迹重放恢复原理图</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 880 282" aria-label="自然结束检测与确定性轨迹重放恢复原理图">
+                      <defs>
+                        <marker id="arr1b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                        </marker>
+                        <marker id="arr1bb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                        </marker>
+                      </defs>
+
+                      <!-- Left Column: Checkpoint & Recorded Assets (Outer Input -> Pure Neutral White/Gray) -->
+                      <rect x="12" y="14" width="214" height="254" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="119" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">中断现场与历史记录</text>
+
+                      <rect x="28" y="58" width="182" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="119" y="83" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">轮间工作区与会话快照</text>
+                      <text x="119" y="105" text-anchor="middle" font-size="12" fill="#5c6470">恢复至最近成功边界</text>
+                      <text x="119" y="125" text-anchor="middle" font-size="12" fill="#5c6470">拉起全新隔离沙箱环境</text>
+
+                      <rect x="28" y="166" width="182" height="84" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="119" y="191" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">已录模型请求与回复</text>
+                      <text x="119" y="213" text-anchor="middle" font-size="12" fill="#5c6470">携带完整上下文历史</text>
+                      <text x="119" y="232" text-anchor="middle" font-size="12" fill="#5c6470">与工具调用参数指纹</text>
+
+                      <!-- Center Column: Replay & Termination Engine (Core Platform Engine -> All 3 Items Uniformly Blue) -->
+                      <rect x="268" y="14" width="344" height="254" rx="10" fill="#ffffff" stroke="#111318" stroke-width="1.4"/>
+                      <text x="440" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">轨迹重放恢复与结束检测引擎</text>
+
+                      <rect x="288" y="58" width="304" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="80" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">① 匹配前缀重放回复 + 工具实跑</text>
+                      <text x="440" y="100" text-anchor="middle" font-size="12" fill="#272b33">上下文一致时直接重放回复 · 工具在新沙箱实跑</text>
+
+                      <rect x="288" y="128" width="304" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="150" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">② 输出分叉点无感切回真实推理</text>
+                      <text x="440" y="170" text-anchor="middle" font-size="12" fill="#272b33">一旦工具输出分叉永久切回真模型 · 零修复提示注入</text>
+
+                      <rect x="288" y="198" width="304" height="54" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="440" y="220" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">③ 提交前自然结束检测关卡</text>
+                      <text x="440" y="239" text-anchor="middle" font-size="12" fill="#272b33">检验末轮回复，拦截未发起工具调用的提前退出</text>
+
+                      <!-- Right Column: Outcomes & Archival (Outer Output -> Pure Neutral White/Gray) -->
+                      <rect x="654" y="14" width="214" height="254" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="761" y="40" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">结果分流与交付</text>
+
+                      <rect x="670" y="58" width="182" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="761" y="83" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">提前退出或评测未达标</text>
+                      <text x="761" y="105" text-anchor="middle" font-size="12" fill="#5c6470">拦截半成品打回恢复</text>
+                      <text x="761" y="125" text-anchor="middle" font-size="12" fill="#5c6470">或带入反馈进入下一轮</text>
+
+                      <rect x="670" y="166" width="182" height="84" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="761" y="191" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">通过校验正式归档</text>
+                      <text x="761" y="213" text-anchor="middle" font-size="12" fill="#5c6470">轨迹 100% 因果真实</text>
+                      <text x="761" y="232" text-anchor="middle" font-size="12" fill="#5c6470">移交后续质检与评测</text>
+
+                      <!-- Horizontal Connectors -->
+                      <line x1="226" y1="141" x2="266" y2="141" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr1bb)"/>
+                      <line x1="654" y1="100" x2="614" y2="100" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr1b)"/>
+                      <line x1="612" y1="208" x2="652" y2="208" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr1bb)"/>
+                    </svg>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               2. 数据质检
+               =============================================================== -->
+          <section id="qc">
+            <div class="prose">
+              <h2>数据质检：从原始抓取轨迹到高纯度训练集</h2>
+              <p class="section-intro">
+                原始跑批轨迹往往混杂题库泄漏、隐性死循环与加密思维签名，需要经过系统化体检、解码与拓扑规整后才可喂给后训练。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">入库自动去污</div>
+                  </div>
+                  <p class="feature-desc">
+                    题目导入时自动与评测基准题库比对相似度，直接剔除或打标隔离疑似泄漏题目，从源头防止测试集污染训练数据。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">多维规则算子自动化体检</div>
+                  </div>
+                  <p class="feature-desc">
+                    独立质检流水线对行为、推理与结构三重扫描，拦截未读先改、精确与语义死循环、非法工具调用、危险命令、推理与回复矛盾、思考内嵌工具调用及乱码截断，并支持多轮自动追补。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">03</span>
+                    <div class="feature-title">加密思考签名识别与还原</div>
+                  </div>
+                  <p class="feature-desc">
+                    显式区分闭源真加密思考模型与开源兼容网关回填的假签名，自动屏蔽假签名防污染，并基于请求模板批量异步将加密签名还原为明文推理链。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">04</span>
+                    <div class="feature-title">多维自动打标与难度分级</div>
+                  </div>
+                  <p class="feature-desc">
+                    对合格轨迹自动标注领域类别与任务难度等级，支撑下游训练任务按能力短板精确配比数据分布。
+                  </p>
+                </div>
+
+                <div class="feature-item span-2">
+                  <div class="feature-head">
+                    <span class="feature-idx">05</span>
+                    <div class="feature-title">多段轨迹拓扑识别与一键导出</div>
+                  </div>
+                  <p class="feature-desc">
+                    自动识别常规单主链、触发过上下文压缩的多段链、主子 Agent 嵌套调用链三种拓扑结构，提供拆分、合并与取末段等拼装策略，按质检与解码状态勾选即可一键导出标准训练对话格式。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 2 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 2 · 五步自动化提纯流水线与三种轨迹拓扑拆解示意图</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 416" aria-label="五步自动化提纯流水线与三种轨迹拓扑拆解示意图">
+                    <defs>
+                      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr2b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Upper Section: All 5 Platform Purification Stages Uniformly Blue -->
+                    <text x="14" y="28" font-size="13" font-weight="580" fill="#111318">上半程 · 平台五步自动化提纯工序</text>
+
+                    <rect x="14" y="44" width="154" height="88" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="91" y="68" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">01 · 入库去污</text>
+                    <text x="91" y="89" text-anchor="middle" font-size="11.5" fill="#272b33">比对基准题库相似度</text>
+                    <text x="91" y="108" text-anchor="middle" font-size="11.5" fill="#272b33">隔离疑似泄漏题目</text>
+
+                    <line x1="168" y1="88" x2="186" y2="88" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr2b)"/>
+
+                    <rect x="188" y="44" width="154" height="88" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="265" y="68" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">02 · 规则体检</text>
+                    <text x="265" y="89" text-anchor="middle" font-size="11.5" fill="#272b33">拦截死循环与未读先改</text>
+                    <text x="265" y="108" text-anchor="middle" font-size="11.5" fill="#272b33">拦截非法工具与乱码</text>
+
+                    <line x1="342" y1="88" x2="360" y2="88" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr2b)"/>
+
+                    <rect x="362" y="44" width="154" height="88" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="439" y="68" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">03 · 思考还原</text>
+                    <text x="439" y="89" text-anchor="middle" font-size="11.5" fill="#272b33">屏蔽假签名防污染</text>
+                    <text x="439" y="108" text-anchor="middle" font-size="11.5" fill="#272b33">异步还原明文推理链</text>
+
+                    <line x1="516" y1="88" x2="534" y2="88" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr2b)"/>
+
+                    <rect x="536" y="44" width="154" height="88" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="613" y="68" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">04 · 打标分级</text>
+                    <text x="613" y="89" text-anchor="middle" font-size="11.5" fill="#272b33">自动标注领域类别</text>
+                    <text x="613" y="108" text-anchor="middle" font-size="11.5" fill="#272b33">输出难度分级标签</text>
+
+                    <line x1="690" y1="88" x2="708" y2="88" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr2b)"/>
+
+                    <rect x="710" y="44" width="156" height="88" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="788" y="68" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">05 · 拓扑导出</text>
+                    <text x="788" y="89" text-anchor="middle" font-size="11.5" fill="#272b33">识别三类轨迹拓扑</text>
+                    <text x="788" y="108" text-anchor="middle" font-size="11.5" fill="#272b33">一键导出标准训练集</text>
+
+                    <!-- Divider -->
+                    <line x1="14" y1="154" x2="866" y2="154" stroke="#e6e8ec" stroke-width="1"/>
+
+                    <!-- Lower Section: Raw Trajectory Nodes = Neutral Gray/White; Platform Normalization Strategy Box = Uniformly Blue -->
+                    <text x="14" y="182" font-size="13" font-weight="580" fill="#111318">下半程 · 三种原始轨迹拓扑（灰白）与平台规整策略（蓝色）</text>
+
+                    <!-- Panel A: Single Mainline -->
+                    <rect x="14" y="198" width="272" height="202" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="30" y="224" font-size="12.5" font-weight="580" fill="#111318">① 常规单主链</text>
+
+                    <rect x="30" y="250" width="46" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="53" y="268" text-anchor="middle" font-size="11.5" fill="#111318">提示</text>
+                    <line x1="76" y1="264" x2="90" y2="264" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="92" y="250" width="46" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="115" y="268" text-anchor="middle" font-size="11.5" fill="#111318">请求</text>
+                    <line x1="138" y1="264" x2="152" y2="264" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="154" y="250" width="52" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="180" y="268" text-anchor="middle" font-size="11.5" fill="#111318">多轮</text>
+                    <line x1="206" y1="264" x2="220" y2="264" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="222" y="250" width="48" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="246" y="268" text-anchor="middle" font-size="11.5" fill="#111318">收尾</text>
+
+                    <rect x="30" y="322" width="240" height="62" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="44" y="346" font-size="12" font-weight="580" fill="#2563eb">规整策略：整条直出</text>
+                    <text x="44" y="366" font-size="11.5" fill="#272b33">连续上下文直出为标准单段训练样本</text>
+
+                    <!-- Panel B: Context Compression Epochs -->
+                    <rect x="304" y="198" width="272" height="202" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="320" y="224" font-size="12.5" font-weight="580" fill="#111318">② 上下文压缩多段链</text>
+
+                    <rect x="320" y="250" width="68" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="354" y="268" text-anchor="middle" font-size="11.5" fill="#111318">前序段</text>
+                    <line x1="388" y1="264" x2="404" y2="264" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="406" y="246" width="66" height="36" rx="6" fill="#ffffff" stroke="#111318" stroke-dasharray="3 2"/>
+                    <text x="439" y="268" text-anchor="middle" font-size="11.5" font-weight="550" fill="#111318">压缩点</text>
+                    <line x1="472" y1="264" x2="488" y2="264" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="490" y="250" width="70" height="28" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="525" y="268" text-anchor="middle" font-size="11.5" fill="#111318">末段链</text>
+
+                    <rect x="320" y="322" width="240" height="62" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="334" y="346" font-size="12" font-weight="580" fill="#2563eb">规整策略：拆分 / 合并 / 取末段</text>
+                    <text x="334" y="366" font-size="11.5" fill="#272b33">按压缩锚点精准切段，杜绝上下文错位</text>
+
+                    <!-- Panel C: Nested Subagents -->
+                    <rect x="594" y="198" width="272" height="202" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="610" y="224" font-size="12.5" font-weight="580" fill="#111318">③ 主子 Agent 嵌套链</text>
+
+                    <rect x="612" y="238" width="76" height="26" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="650" y="255" text-anchor="middle" font-size="11.5" fill="#111318">主发起</text>
+                    <line x1="688" y1="251" x2="706" y2="251" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="708" y="238" width="70" height="26" rx="6" fill="#ffffff" stroke="#111318" stroke-dasharray="3 2"/>
+                    <text x="743" y="255" text-anchor="middle" font-size="11.5" fill="#111318">派发调用</text>
+                    <line x1="778" y1="251" x2="794" y2="251" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="796" y="238" width="54" height="26" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="823" y="255" text-anchor="middle" font-size="11.5" fill="#111318">主汇总</text>
+
+                    <!-- Subagent branches -->
+                    <path d="M 743 264 L 743 274 L 696 274 L 696 281" fill="none" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+                    <path d="M 743 264 L 743 274 L 798 274 L 798 281" fill="none" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+                    <rect x="652" y="283" width="88" height="26" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="696" y="300" text-anchor="middle" font-size="11.5" fill="#111318">子 Agent A</text>
+
+                    <rect x="754" y="283" width="88" height="26" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="798" y="300" text-anchor="middle" font-size="11.5" fill="#111318">子 Agent B</text>
+
+                    <rect x="610" y="322" width="240" height="62" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="624" y="346" font-size="12" font-weight="580" fill="#2563eb">规整策略：按调用边界拆解拼装</text>
+                    <text x="624" y="366" font-size="11.5" fill="#272b33">自动解绑主链与子链，各自独立质检训练</text>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               3. 网页浏览与产物评测
+               =============================================================== -->
+          <section id="web-eval">
+            <div class="prose">
+              <h2>网页浏览与产物评测：沙箱预热秒开与高容错实时预览</h2>
+              <p class="section-intro">
+                解决远端隔离沙箱内网页生成产物“冷启动慢、端口硬编码不匹配、仅允许出网无法直连”三大痛点，让动态与静态网页产物实现秒级打开、实时交互与自动化验收。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid cols-3">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">自适应沙箱预热池</div>
+                  </div>
+                  <p class="feature-desc">
+                    依据实时活跃浏览人数动态维护热沙箱池，点击浏览直接认领热沙箱实现秒级部署，出池探活后后台异步补热，多人查看同一产物共享复用；自动化评测任务则始终拉起全新干净沙箱，兼顾浏览速度与评测纯净。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">智能启动识别与端口自愈部署</div>
+                  </div>
+                  <p class="feature-desc">
+                    自动识别全栈项目启动脚本，或为纯静态页面拉起兜底服务；若生成代码忽略注入环境变量而硬编码了其他监听端口，系统自动扫描沙箱内真实监听端口并探活接管，挽救大量能跑但未听指定端口的网页产物。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">03</span>
+                    <div class="feature-title">反向隧道实时预览与双视口快照</div>
+                  </div>
+                  <p class="feature-desc">
+                    仅允许出网的安全沙箱主动回连平台中继建立反向隧道并自动修正相对路径，在浏览器直接交互远端网页；页面稳定后留存桌面与移动双视口长图，冷启动瞬间先秒出高清快照，隧道就绪后无缝切为实时页面，并为产物验收留存视觉依据。
+                  </p>
+                </div>
+              </div>
+
+              <div class="diagram-stack">
+                <!-- 图 3 -->
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 3 · 热沙箱预热认领 + 端口自愈 + 反向隧道与双视口秒开浏览原理图</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 880 300" aria-label="热沙箱预热认领、端口自愈、反向隧道与双视口秒开浏览原理图">
+                      <defs>
+                        <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                        </marker>
+                        <marker id="arr3b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                        </marker>
+                      </defs>
+
+                      <!-- Left: Request & Prewarm Pool (Outer Scheduling Side -> Pure Neutral White/Gray) -->
+                      <rect x="12" y="16" width="204" height="268" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="114" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">预览请求 &amp; 预热池调度</text>
+
+                      <rect x="26" y="60" width="176" height="82" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="114" y="84" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">命中活跃实例 → 共享复用</text>
+                      <text x="114" y="106" text-anchor="middle" font-size="11.5" fill="#5c6470">多人浏览同一网页直接复用</text>
+                      <text x="114" y="124" text-anchor="middle" font-size="11.5" fill="#5c6470">评测任务则独立新开干净沙箱</text>
+
+                      <rect x="26" y="158" width="176" height="110" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="114" y="182" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">自适应预热池认领</text>
+                      <text x="114" y="203" text-anchor="middle" font-size="11.5" fill="#5c6470">按活跃人数动态维护热池</text>
+                      <text x="114" y="221" text-anchor="middle" font-size="11.5" fill="#5c6470">领走探活 → 后台异步补热</text>
+                      <text x="114" y="239" text-anchor="middle" font-size="11.5" fill="#5c6470">闲置无访问自动缩容销毁</text>
+
+                      <!-- Center: Sandbox Self-Heal & Reverse Tunnel (Core Engine -> All 3 Items Uniformly Blue!) -->
+                      <rect x="248" y="16" width="322" height="268" rx="10" fill="#ffffff" stroke="#111318" stroke-width="1.4"/>
+                      <text x="409" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">仅出网沙箱内部署与穿透</text>
+
+                      <rect x="266" y="60" width="286" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="409" y="83" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">① 智能启动识别</text>
+                      <text x="409" y="103" text-anchor="middle" font-size="11.5" fill="#272b33">识别全栈启动脚本，或拉起纯静态兜底 Web 服务</text>
+
+                      <rect x="266" y="130" width="286" height="68" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="409" y="153" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">② 端口自愈扫描接管</text>
+                      <text x="409" y="172" text-anchor="middle" font-size="11.5" fill="#272b33">若生成代码硬编码端口忽略了注入环境变量，</text>
+                      <text x="409" y="188" text-anchor="middle" font-size="11.5" fill="#272b33">自动扫描沙箱真实监听端口并完成探活接管</text>
+
+                      <rect x="266" y="210" width="286" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="409" y="233" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">③ 反向隧道穿透与路径修正</text>
+                      <text x="409" y="253" text-anchor="middle" font-size="11.5" fill="#272b33">客户端出网回连平台中继，自动修正页面相对路径</text>
+
+                      <!-- Right: Browser Dual-Viewport Instant View (Outer Browser Side -> Pure Neutral White/Gray) -->
+                      <rect x="602" y="16" width="266" height="268" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="735" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">浏览器秒开与产物验收</text>
+
+                      <rect x="618" y="60" width="234" height="82" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="735" y="84" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">冷启动瞬间 · 秒出双视口快照</text>
+                      <text x="735" y="105" text-anchor="middle" font-size="11.5" fill="#5c6470">布局稳定后截取桌面与移动端长图</text>
+                      <text x="735" y="123" text-anchor="middle" font-size="11.5" fill="#5c6470">先出高清静态预览，拒绝白屏等待</text>
+
+                      <line x1="735" y1="142" x2="735" y2="174" stroke="#8b929e" stroke-width="1.3" marker-end="url(#arr3)"/>
+                      <rect x="668" y="148" width="134" height="20" rx="4" fill="#f3f4f6"/>
+                      <text x="735" y="162" text-anchor="middle" font-size="11" font-weight="550" fill="#5c6470">隧道就绪无缝切换</text>
+
+                      <rect x="618" y="178" width="234" height="90" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="735" y="202" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">实时可交互网页预览</text>
+                      <text x="735" y="223" text-anchor="middle" font-size="11.5" fill="#5c6470">浏览器直接点击操作远端运行页面</text>
+                      <text x="735" y="242" text-anchor="middle" font-size="11.5" fill="#5c6470">支持跨模型并排画廊浏览与验收</text>
+
+                      <!-- Horizontal Connectors -->
+                      <line x1="216" y1="150" x2="246" y2="150" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr3b)"/>
+                      <line x1="570" y1="100" x2="600" y2="100" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr3)"/>
+                      <line x1="570" y1="239" x2="600" y2="239" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr3b)"/>
+                    </svg>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               4. AI 原生与 Agent 操作
+               =============================================================== -->
+          <section id="mcp">
+            <div class="prose">
+              <h2>AI 原生设计：通过 Agent 完成全平台所有操作</h2>
+              <p class="section-intro">
+                ERNIE Trace 从架构层将 AI Agent 视为与人类同权的一等用户——网页工作台上能点击完成的每一步操作，外部 Coding Agent 均可通过平台内嵌 MCP 自主闭环执行。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="feature-grid">
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">01</span>
+                    <div class="feature-title">界面与 Agent 同权同源，100% 操作覆盖</div>
+                  </div>
+                  <p class="feature-desc">
+                    官方远程 MCP 直接内嵌于平台主服务，由运行中接口动态映射出 140+ 原子操作，与网页端共享同一套身份鉴权、权限边界与事务校验；从建集导入、注册模型镜像、发起采集与质检，到部署预览、同题对比与导出训练集，Agent 可全程自主完成。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">02</span>
+                    <div class="feature-title">一行命令挂载，零本地业务脚本</div>
+                  </div>
+                  <p class="feature-desc">
+                    在平台生成个人访问凭据与一键安装命令，即可接入 Claude Code、Codex 等主流客户端；所有数据转换、校验与编排规则全部留在云端演进，本地仅保留轻量大文件流式上下行通道，二进制归档直传不挤占模型上下文窗口。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">03</span>
+                    <div class="feature-title">云端自解释技能指南，自动串联复杂工作流</div>
+                  </div>
+                  <p class="feature-desc">
+                    平台不仅暴露原子操作，更在云端原生托管全套实时工作流指南，涵盖数据预检入库、批量采集调度、多模型交集对比与失败分诊规范；Agent 按需实时读取指南与参数契约，像熟练工程师一样自主串联跨模块多步操作。
+                  </p>
+                </div>
+
+                <div class="feature-item">
+                  <div class="feature-head">
+                    <span class="feature-idx">04</span>
+                    <div class="feature-title">代码与指南同源版本门控，杜绝参数幻觉</div>
+                  </div>
+                  <p class="feature-desc">
+                    运行代码、接口 Schema 与在线指南共同计算实时版本指纹；Agent 发起任何变更操作均须携带当前指纹，一旦平台升级导致客户端记忆过时，会在产生任何副作用前直接拦截并返回最新指南与契约，确保全量自治既开放又安全。
+                  </p>
+                </div>
+              </div>
+
+              <!-- 图 4 -->
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 4 · AI 原生双入口同源架构与 Agent 全生命周期自治原理图</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 318" aria-label="AI 原生双入口同源架构与 Agent 全生命周期自治原理图">
+                    <defs>
+                      <marker id="arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b929e"/>
+                      </marker>
+                      <marker id="arr4b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left: Dual Entry (Outer Clients -> Pure Neutral White/Gray) -->
+                    <rect x="12" y="16" width="218" height="286" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="121" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">双入口一等公民访问</text>
+
+                    <rect x="26" y="60" width="190" height="142" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="121" y="84" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">外部 Coding Agent</text>
+                    <text x="121" y="103" text-anchor="middle" font-size="11.5" fill="#5c6470">Claude Code / Codex 等客户端</text>
+                    <line x1="42" y1="115" x2="200" y2="115" stroke="#e6e8ec" stroke-width="1"/>
+                    <text x="121" y="135" text-anchor="middle" font-size="11.5" fill="#272b33">自然语言下达整套实验目标</text>
+                    <text x="121" y="154" text-anchor="middle" font-size="11.5" fill="#272b33">一行命令挂载 · 零本地业务脚本</text>
+                    <text x="121" y="173" text-anchor="middle" font-size="11.5" fill="#5c6470">大文件走受控流式直传通道</text>
+                    <text x="121" y="190" text-anchor="middle" font-size="11" fill="#5c6470">不挤占模型上下文窗口</text>
+
+                    <rect x="26" y="216" width="190" height="70" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="121" y="241" text-anchor="middle" font-size="12.5" font-weight="560" fill="#111318">人类 Web 工作台</text>
+                    <text x="121" y="261" text-anchor="middle" font-size="11.5" fill="#5c6470">可视化交互浏览与人工干预</text>
+                    <text x="121" y="277" text-anchor="middle" font-size="11" fill="#8b929e">与 Agent 共享同一鉴权与事务</text>
+
+                    <!-- Center: Embedded AI-Native Protocol Core (Core Engine -> All 3 Items Uniformly Blue!) -->
+                    <rect x="264" y="16" width="280" height="286" rx="10" fill="#ffffff" stroke="#111318" stroke-width="1.4"/>
+                    <text x="404" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">内嵌 AI 原生协议层 (Official MCP)</text>
+
+                    <rect x="282" y="60" width="244" height="68" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="404" y="83" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">① 云端自解释工作流指南</text>
+                    <text x="404" y="103" text-anchor="middle" font-size="11.5" fill="#272b33">按任务实时下发标准 SOP 与参数契约</text>
+                    <text x="404" y="119" text-anchor="middle" font-size="11.5" fill="#272b33">引导 Agent 自主编排跨模块多步流程</text>
+
+                    <rect x="282" y="140" width="244" height="76" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="404" y="163" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">② 同源 Revision 防漂移门控</text>
+                    <text x="404" y="182" text-anchor="middle" font-size="11.5" fill="#272b33">运行代码 + Schema + 指南联合生成指纹</text>
+                    <text x="404" y="199" text-anchor="middle" font-size="11.5" fill="#272b33">过时记忆写操作前拦截并推送最新指南</text>
+
+                    <rect x="282" y="228" width="244" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="404" y="251" text-anchor="middle" font-size="12.5" font-weight="580" fill="#2563eb">③ 同源业务内核与权限校验</text>
+                    <text x="404" y="271" text-anchor="middle" font-size="11.5" fill="#272b33">直接动态映射运行中接口，零双轨维护</text>
+
+                    <!-- Right: 100% Full-Platform Operations Matrix (All 4 Domains Uniformly White/Gray!) -->
+                    <rect x="578" y="16" width="290" height="286" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="723" y="42" text-anchor="middle" font-size="13" font-weight="580" fill="#111318">全平台业务域 100% 覆盖 (140+ 操作)</text>
+
+                    <rect x="594" y="60" width="258" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="610" y="81" font-size="12" font-weight="570" fill="#111318">数据与环境资产管理</text>
+                    <text x="610" y="99" font-size="11.5" fill="#5c6470">建集 · 预检导入 · 打标 · 注册 Agent 与镜像</text>
+
+                    <rect x="594" y="120" width="258" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="610" y="141" font-size="12" font-weight="570" fill="#111318">大规模采集与质检调度</text>
+                    <text x="610" y="159" font-size="11.5" fill="#5c6470">创建任务 · 动态调并发 · 跑质检与思考解码</text>
+
+                    <rect x="594" y="180" width="258" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="610" y="201" font-size="12" font-weight="570" fill="#111318">产物检视、网页预览与评测</text>
+                    <text x="610" y="219" font-size="11.5" fill="#5c6470">读源码日志与轨迹 · 取双视口截图 · 拉起预览评测</text>
+
+                    <rect x="594" y="240" width="258" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="610" y="261" font-size="12" font-weight="570" fill="#111318">模型对比、失败归因与训练交付</text>
+                    <text x="610" y="279" font-size="11.5" fill="#5c6470">同题交集对比 · 失败聚类分诊 · 导出下载训练集</text>
+
+                    <!-- Inter-Column Connectors -->
+                    <line x1="216" y1="131" x2="262" y2="131" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arr4b)"/>
+                    <line x1="264" y1="176" x2="218" y2="176" stroke="#8b929e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr4)"/>
+                    <line x1="216" y1="255" x2="280" y2="255" stroke="#8b929e" stroke-width="1.2" marker-end="url(#arr4)"/>
+
+                    <line x1="544" y1="85" x2="592" y2="85" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                    <line x1="544" y1="145" x2="592" y2="145" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                    <line x1="544" y1="205" x2="592" y2="205" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                    <line x1="544" y1="265" x2="592" y2="265" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr4b)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- ===============================================================
+               5. 平台界面实景
+               =============================================================== -->
+          <section id="screens">
+            <div class="prose">
+              <h2>平台界面实景</h2>
+              <p class="section-intro">
+                核心功能模块的线上真实工作台界面，点击任意页面可放大查看高清细节。
+              </p>
+            </div>
+
+            <div class="wide">
+              <div class="screen-grid" id="screenGrid">
+                <figure class="screen-card full" data-idx="0">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">平台首页总看板</span>
+                    <span class="screen-hint">百万级产物全局指标、多维组合筛选与轨迹质量分布</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/01-home-dashboard.webp" alt="平台首页总看板" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="1">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">批量任务列表</span>
+                    <span class="screen-hint">生成、评测、解码、质检与打标任务的并发与进度管控</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/02-tasks-list.webp" alt="批量任务列表" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="2">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">数据集列表</span>
+                    <span class="screen-hint">跨领域实体集、虚拟引用集与联网采样策略管理</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/03-datasets-list.webp" alt="数据集列表" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="3">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">数据集统计看板</span>
+                    <span class="screen-hint">单数据集产出分布、质检覆盖、思考签名解码与规模统计</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/04-dataset-stats.webp" alt="数据集统计看板" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="4">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">训练数据筛选导出</span>
+                    <span class="screen-hint">按状态、质检与解码条件组合预览并导出标准训练对话格式</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/08-data-export.webp" alt="训练数据筛选导出" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card full" data-idx="5">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">网页产物实时浏览</span>
+                    <span class="screen-hint">预热沙箱秒级部署、桌面与移动双视口切换及多模型同题切换对比</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/05-web-preview.webp" alt="网页产物实时浏览" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="6">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">轨迹浏览工作台</span>
+                    <span class="screen-hint">步骤大纲导航、多视图切换及思考与工具调用完整回溯</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/06-trajectory-view.webp" alt="轨迹浏览工作台" loading="lazy" />
+                  </div>
+                </figure>
+
+                <figure class="screen-card" data-idx="7">
+                  <figcaption class="screen-bar">
+                    <span class="screen-name">轨迹质检明细</span>
+                    <span class="screen-hint">多段轨迹算子规则体检、缺陷分级原因与精确消息位置定位</span>
+                  </figcaption>
+                  <div class="screen-shot">
+                    <img src="screenshots/07-trajectory-qc.webp" alt="轨迹质检明细" loading="lazy" />
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </section>
+
+          <footer class="sheet-foot wide">
+            <a href="#overview">回到顶部 ↑</a>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Image Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="界面大图预览">
+    <div class="lightbox-top">
+      <div class="lightbox-caption">
+        <strong id="lbTitle"></strong>
+        <span id="lbDesc"></span>
+      </div>
+      <div class="lightbox-controls">
+        <span class="mono" id="lbCount" style="font-size:12.5px;color:#94a3b8;margin-right:6px;"></span>
+        <button type="button" class="lb-btn" id="lbPrev">← 上一张</button>
+        <button type="button" class="lb-btn" id="lbNext">下一张 →</button>
+        <button type="button" class="lb-btn" id="lbClose">关闭 Esc</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lbStage">
+      <img id="lbImg" src="" alt="" />
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const workspace = document.getElementById("workspace");
+      const collapseBtn = document.getElementById("collapseBtn");
+      const expandBtn = document.getElementById("expandBtn");
+
+      if (collapseBtn) {
+        collapseBtn.addEventListener("click", function () {
+          workspace.classList.add("sidebar-collapsed");
+        });
+      }
+      if (expandBtn) {
+        expandBtn.addEventListener("click", function () {
+          workspace.classList.remove("sidebar-collapsed");
+        });
+      }
+
+      /* Scroll-Spy for Antigravity Sidebar & Breadcrumb */
+      const navLinks = Array.from(document.querySelectorAll("#sidebarNav a, #mobileNav a"));
+      const sections = Array.from(document.querySelectorAll("section[id]"));
+      const crumbCurrent = document.getElementById("crumbCurrent");
+
+      function syncNav() {
+        let current = sections[0];
+        for (const sec of sections) {
+          if (sec.getBoundingClientRect().top <= 140) {
+            current = sec;
+          }
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          current = sections[sections.length - 1];
+        }
+        if (!current) return;
+        const targetHref = "#" + current.id;
+        navLinks.forEach(function (link) {
+          const isMatch = link.getAttribute("href") === targetHref;
+          link.classList.toggle("active", isMatch);
+          if (isMatch && link.closest("#sidebarNav") && crumbCurrent) {
+            crumbCurrent.textContent = link.textContent.trim();
+          }
+        });
+      }
+
+      window.addEventListener("scroll", syncNav, { passive: true });
+      syncNav();
+
+      /* Background Media & Video Preloader */
+      const preloadedMediaMap = new Map();
+      const inFlightMediaMap = new Map();
+      const preloadQueue = [];
+      let activePreloadWorkers = 0;
+      const MAX_PRELOAD_WORKERS = 3;
+
+      function preloadSingleMedia(src) {
+        if (!src) return Promise.resolve("");
+        if (preloadedMediaMap.has(src)) return Promise.resolve(preloadedMediaMap.get(src));
+        if (inFlightMediaMap.has(src)) return inFlightMediaMap.get(src);
+        const task = fetch(src, { credentials: "same-origin" })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.blob();
+          })
+          .then(function (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            preloadedMediaMap.set(src, blobUrl);
+            document.querySelectorAll('[data-video="' + src.replace(/"/g, '\\"') + '"], img[src="' + src.replace(/"/g, '\\"') + '"]').forEach(function (el) {
+              el.setAttribute("data-preloaded", "1");
+            });
+            return blobUrl;
+          })
+          .catch(function () {
+            return "";
+          })
+          .finally(function () {
+            inFlightMediaMap.delete(src);
+          });
+        inFlightMediaMap.set(src, task);
+        return task;
+      }
+
+      function pumpPreloadQueue() {
+        while (activePreloadWorkers < MAX_PRELOAD_WORKERS && preloadQueue.length > 0) {
+          const nextSrc = preloadQueue.shift();
+          if (!nextSrc || preloadedMediaMap.has(nextSrc) || inFlightMediaMap.has(nextSrc)) continue;
+          activePreloadWorkers++;
+          preloadSingleMedia(nextSrc).finally(function () {
+            activePreloadWorkers--;
+            pumpPreloadQueue();
+          });
+        }
+      }
+
+      function startBackgroundPreload() {
+        const urls = [];
+        Array.from(document.querySelectorAll('img[loading="lazy"]')).forEach(function (img) {
+          img.loading = "eager";
+          const s = img.getAttribute("src");
+          if (s) urls.push(s);
+        });
+        Array.from(document.querySelectorAll("[data-video], video[src], video source[src]")).forEach(function (el) {
+          const s = el.getAttribute("data-video") || el.getAttribute("src");
+          if (s) urls.push(s);
+        });
+        urls.forEach(function (src) {
+          if (src && !preloadedMediaMap.has(src) && !inFlightMediaMap.has(src) && preloadQueue.indexOf(src) === -1) {
+            preloadQueue.push(src);
+          }
+        });
+        pumpPreloadQueue();
+      }
+
+      if (document.readyState === "complete") {
+        setTimeout(startBackgroundPreload, 250);
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(startBackgroundPreload, 250);
+        }, { once: true });
+      }
+
+      /* Lightbox for Platform Screenshots */
+      const cards = Array.from(document.querySelectorAll("#screenGrid .screen-card"));
+      const lb = document.getElementById("lightbox");
+      const lbImg = document.getElementById("lbImg");
+      const lbTitle = document.getElementById("lbTitle");
+      const lbDesc = document.getElementById("lbDesc");
+      const lbCount = document.getElementById("lbCount");
+      let activeIdx = 0;
+
+      function openLightbox(idx) {
+        if (!cards.length) return;
+        activeIdx = (idx + cards.length) % cards.length;
+        const card = cards[activeIdx];
+        const img = card.querySelector("img");
+        const rawSrc = img.getAttribute("src");
+        lbImg.src = preloadedMediaMap.get(rawSrc) || rawSrc;
+        lbImg.alt = img.getAttribute("alt") || "";
+        lbTitle.textContent = card.querySelector(".screen-name").textContent;
+        lbDesc.textContent = card.querySelector(".screen-hint").textContent;
+        lbCount.textContent = (activeIdx + 1) + " / " + cards.length;
+        lb.classList.add("open");
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+      }
+
+      cards.forEach(function (card, i) {
+        card.addEventListener("click", function () {
+          openLightbox(i);
+        });
+      });
+
+      document.getElementById("lbPrev").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeIdx - 1);
+      });
+      document.getElementById("lbNext").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeIdx + 1);
+      });
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", function (e) {
+        if (e.target === lb || e.target.id === "lbStage") closeLightbox();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") openLightbox(activeIdx - 1);
+        if (e.key === "ArrowRight") openLightbox(activeIdx + 1);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>项目专题导航</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Crect x='9' y='10.5' width='14' height='2.4' rx='1.2' fill='%23111318'/%3E%3Crect x='9' y='15' width='14' height='2.4' rx='1.2' fill='%232563EB'/%3E%3Crect x='9' y='19.5' width='10' height='2.4' rx='1.2' fill='%23111318'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --shell-bg: #f7f7f8;
+      --sheet-bg: #ffffff;
+      --surface-hover: #f8faff;
+      --ink: #111318;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --accent: #2563eb;
+      --accent-border: #bfdbfe;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--shell-bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 56px 20px 72px;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 760px;
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 14px;
+      padding: 40px 42px 44px;
+    }
+
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 580;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .count {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .project-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .project-item + .project-item {
+      border-top: 1px solid var(--border);
+    }
+
+    .project-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 12px;
+      margin: 4px -12px;
+      border-radius: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .project-link:hover {
+      background: var(--surface-hover);
+    }
+
+    .project-left {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .project-idx {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .project-title {
+      font-size: 16px;
+      font-weight: 530;
+      line-height: 1.45;
+      color: var(--ink);
+      transition: color 0.14s ease;
+    }
+
+    .project-link:hover .project-title {
+      color: var(--accent);
+    }
+
+    .project-arrow {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      transition: transform 0.14s ease, color 0.14s ease;
+    }
+
+    .project-link:hover .project-arrow {
+      color: var(--accent);
+      transform: translateX(3px);
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 20px 12px 40px;
+      }
+      .sheet {
+        padding: 26px 22px 28px;
+      }
+      .project-title {
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="header">
+      <h1>项目专题导航</h1>
+      <span class="count">6 Projects</span>
+    </header>
+
+    <ul class="project-list">
+      <li class="project-item">
+        <a class="project-link" href="projects/ernie-trace/">
+          <span class="project-left">
+            <span class="project-idx">01</span>
+            <span class="project-title">ERNIE Trace：Agent 数据生产、质检与评测平台</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+
+      <li class="project-item">
+        <a class="project-link" href="projects/webdev-query/">
+          <span class="project-left">
+            <span class="project-idx">02</span>
+            <span class="project-title">Web Development Query 合成方法</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+
+      <li class="project-item">
+        <a class="project-link" href="projects/rubric-hint/">
+          <span class="project-left">
+            <span class="project-idx">03</span>
+            <span class="project-title">基于评价标准 Hint 的产物质量提升方法</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+
+      <li class="project-item">
+        <a class="project-link" href="projects/soft-distill/">
+          <span class="project-left">
+            <span class="project-idx">04</span>
+            <span class="project-title">面向闭源前沿模型的 Agent 软蒸馏</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+
+      <li class="project-item">
+        <a class="project-link" href="projects/blog-soft-distill/">
+          <span class="project-left">
+            <span class="project-idx">05</span>
+            <span class="project-title">基于博客生成形式的闭源模型软蒸馏</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+
+      <li class="project-item">
+        <a class="project-link" href="projects/webdev-eval/">
+          <span class="project-left">
+            <span class="project-idx">06</span>
+            <span class="project-title">WebDev 产物质量自动评估方法</span>
+          </span>
+          <span class="project-arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>
