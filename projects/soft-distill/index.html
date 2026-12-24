@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>面向闭源前沿模型的 Agent 软蒸馏</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1.75' y='1.75' width='28.5' height='28.5' rx='7.5' fill='%23FFFFFF' stroke='%23111318' stroke-width='2.2'/%3E%3Cpath d='M16.3 17.2L21.3 22.6' stroke='%232563EB' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11' stroke='%23111318' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --shell-bg: #f7f7f8;
+      --sidebar-active: #e6e6e9;
+      --sidebar-hover: #ececef;
+      --sheet-bg: #ffffff;
+      --surface: #fafafb;
+      --surface-subtle: #f3f4f6;
+
+      --ink: #111318;
+      --ink-body: #272b33;
+      --ink-secondary: #5c6470;
+      --ink-muted: #8b929e;
+
+      --border-sheet: #eaeaef;
+      --border: #e6e8ec;
+      --border-soft: #f1f2f5;
+
+      --accent: #2563eb;
+      --accent-tint: #eff4ff;
+      --accent-border: #93c5fd;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC",
+        "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+      --sidebar-w: 236px;
+      --prose-w: 960px;
+      --wide-w: 960px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--shell-bg);
+      color: var(--ink-body);
+      font-size: 16px;
+      line-height: 1.78;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+      transition: grid-template-columns 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed {
+      grid-template-columns: 0px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 20px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+      transition: opacity 0.18s ease, padding 0.22s ease;
+    }
+
+    .workspace.sidebar-collapsed .sidebar {
+      opacity: 0;
+      padding-left: 0;
+      padding-right: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 8px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .nav-group-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-link:hover {
+      background: var(--sidebar-hover);
+      color: var(--ink);
+    }
+
+    .nav-link.active {
+      background: var(--sidebar-active);
+      color: var(--ink);
+      font-weight: 550;
+    }
+
+    .sheet-wrap {
+      padding: 10px 12px 16px 0;
+      min-width: 0;
+    }
+
+    .workspace.sidebar-collapsed .sheet-wrap {
+      padding-left: 12px;
+    }
+
+    .sheet {
+      background: var(--sheet-bg);
+      border: 1px solid var(--border-sheet);
+      border-radius: 12px;
+      min-height: calc(100vh - 26px);
+      box-shadow: 0 1px 2px rgba(17, 19, 24, 0.02);
+    }
+
+    .sheet-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: 50px;
+      padding: 0 24px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-soft);
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sheet-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .expand-btn {
+      display: none;
+    }
+
+    .workspace.sidebar-collapsed .expand-btn {
+      display: inline-flex;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .breadcrumb strong {
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    .breadcrumb .sep {
+      margin: 0 7px;
+      color: #c8ccd4;
+    }
+
+    .doc-canvas {
+      max-width: calc(var(--wide-w) + 88px);
+      margin: 0 auto;
+      padding: 52px 44px 96px;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    .wide {
+      max-width: var(--wide-w);
+    }
+
+    .hero-title {
+      font-size: clamp(28px, 3.3vw, 38px);
+      font-weight: 680;
+      color: var(--ink);
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      margin-bottom: 16px;
+    }
+
+    .hero-lead {
+      font-size: 16.2px;
+      line-height: 1.78;
+      color: var(--ink-secondary);
+    }
+
+    section {
+      scroll-margin-top: 70px;
+    }
+
+    section + section {
+      margin-top: 72px;
+      padding-top: 60px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    h2 {
+      font-size: 23px;
+      font-weight: 650;
+      color: var(--ink);
+      line-height: 1.35;
+      letter-spacing: -0.018em;
+      margin-bottom: 12px;
+    }
+
+    h2.with-legend {
+      margin-bottom: 6px;
+    }
+
+    .showcase-legend {
+      font-size: 13.8px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .section-intro {
+      font-size: 15.6px;
+      color: var(--ink-secondary);
+      margin-bottom: 24px;
+    }
+
+    .diagram-card {
+      margin: 26px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .diagram-split-2 {
+      margin: 26px 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .diagram-split-2 .diagram-card {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .diagram-split-2 .diagram-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 18px 18px;
+    }
+
+    .diagram-split-2 .diagram-body svg {
+      min-width: 360px;
+    }
+
+    .diagram-head {
+      padding: 13px 22px;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .diagram-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .diagram-body {
+      padding: 20px 22px;
+      overflow-x: auto;
+    }
+
+    .diagram-body svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      min-width: 680px;
+    }
+
+    .feature-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin: 22px 0 28px;
+    }
+
+    .feature-col {
+      padding: 20px 20px 20px 0;
+    }
+
+    .feature-col + .feature-col {
+      padding-left: 20px;
+      border-left: 1px solid var(--border-soft);
+    }
+
+    .feature-col:last-child {
+      padding-right: 0;
+    }
+
+    .feature-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .feature-title {
+      font-size: 15px;
+      font-weight: 620;
+      color: var(--ink);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+
+    .feature-desc {
+      font-size: 13.8px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .sample-card {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .sample-card:hover {
+      border-color: #c5cbd6;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(17, 19, 24, 0.05);
+    }
+
+    .sample-thumb {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .sample-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+      transition: transform 0.28s ease;
+    }
+
+    .sample-card:hover .sample-thumb img {
+      transform: scale(1.025);
+    }
+
+    .score-badge {
+      position: absolute;
+      bottom: 9px;
+      left: 9px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(17, 19, 24, 0.76);
+      backdrop-filter: blur(4px);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .play-pill {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(17, 19, 24, 0.72);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      transition: background 0.16s ease, transform 0.16s ease;
+    }
+
+    .sample-card:hover .play-pill {
+      background: var(--accent);
+      transform: scale(1.06);
+    }
+
+    .sample-body {
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sample-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 0;
+    }
+
+    .sample-title {
+      font-size: 14.3px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .sample-cat {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .walkthrough-card {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(17, 19, 24, 0.03);
+    }
+
+    .walkthrough-head {
+      padding: 12px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .walkthrough-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .walkthrough-chapters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chapter-btn {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .chapter-btn:hover {
+      border-color: var(--accent-border);
+      color: var(--accent);
+      background: var(--accent-tint);
+    }
+
+    .chapter-btn.active {
+      border-color: var(--accent-border);
+      background: var(--accent-tint);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .walkthrough-stage {
+      background: #f7f7f8;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .walkthrough-stage video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #f7f7f8;
+      outline: none;
+    }
+
+    .walkthrough-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: #ffffff;
+    }
+
+    .walkthrough-step {
+      padding: 12px 15px;
+    }
+
+    .walkthrough-step + .walkthrough-step {
+      border-left: 1px solid var(--border-soft);
+    }
+
+    .ws-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .ws-desc {
+      font-size: 12.8px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .sheet-foot {
+      margin-top: 76px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .sheet-foot a {
+      color: var(--ink-secondary);
+    }
+
+    .sheet-foot a:hover {
+      color: var(--ink);
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 17, 22, 0.76);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-panel {
+      width: min(1140px, 100%);
+      background: #111318;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+
+    .lightbox-head {
+      padding: 13px 18px;
+      background: #161920;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      color: #f3f4f6;
+    }
+
+    .lightbox-info {
+      min-width: 0;
+    }
+
+    .lightbox-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .lightbox-badge {
+      font-size: 11.5px;
+      color: #93c5fd;
+      font-family: var(--font-mono);
+    }
+
+    .lightbox-desc {
+      font-size: 12.5px;
+      color: #9ca3af;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .lb-btn {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e5e7eb;
+      font-family: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.14s ease;
+    }
+
+    .lb-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .lightbox-stage {
+      background: #0b0d10;
+      aspect-ratio: 16 / 9;
+      max-height: 76vh;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      outline: none;
+    }
+
+    .mobile-nav {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: none;
+      }
+      .sheet-wrap {
+        padding: 0;
+      }
+      .sheet {
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        min-height: 100vh;
+      }
+      .sheet-bar {
+        border-radius: 0;
+        padding: 0 18px;
+      }
+      .expand-btn {
+        display: none !important;
+      }
+      .mobile-nav {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--border-soft);
+        background: var(--surface);
+      }
+      .mobile-nav a {
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+        padding: 5px 10px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+      .mobile-nav a.active {
+        background: var(--sidebar-active);
+        color: var(--ink);
+        font-weight: 550;
+      }
+      .doc-canvas {
+        padding: 36px 20px 72px;
+      }
+      .feature-grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .diagram-split-2 {
+        grid-template-columns: 1fr;
+      }
+      .feature-col {
+        padding: 16px 0 !important;
+        border-left: none !important;
+        border-bottom: 1px solid var(--border-soft);
+      }
+      .feature-col:last-child {
+        border-bottom: none;
+      }
+      .sample-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .walkthrough-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .walkthrough-step:nth-child(3) {
+        border-left: none;
+      }
+      .walkthrough-step:nth-child(n+3) {
+        border-top: 1px solid var(--border-soft);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .sample-grid {
+        grid-template-columns: 1fr;
+      }
+      .walkthrough-steps {
+        grid-template-columns: 1fr;
+      }
+      .walkthrough-step + .walkthrough-step {
+        border-left: none;
+        border-top: 1px solid var(--border-soft);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace" id="workspace">
+    <aside class="sidebar" aria-label="文档导航">
+      <div>
+        <div class="sidebar-top">
+          <a href="#overview" class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="7.2" fill="#FFFFFF" stroke="#111318" stroke-width="2.3"/>
+              <path d="M16.3 17.2L21.3 22.6" stroke="#2563EB" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M11 22.6V9.4H16.8C19.45 9.4 21.25 10.95 21.25 13.3C21.25 15.65 19.45 17.2 16.8 17.2H11" stroke="#111318" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Agent 软蒸馏</span>
+          </a>
+          <button class="icon-btn" id="collapseBtn" title="收起目录" aria-label="收起目录">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="nav-groups" id="sidebarNav">
+          <div>
+            <div class="nav-group-label">概览</div>
+            <ul class="nav-list">
+              <li><a href="#overview" class="nav-link active">方法概览</a></li>
+            </ul>
+          </div>
+          <div>
+            <div class="nav-group-label">核心设计思想</div>
+            <ul class="nav-list">
+              <li><a href="#timing" class="nav-link">01 · 自适应最小干预</a></li>
+              <li><a href="#extraction" class="nav-link">02 · 上限牵引与认知补位</a></li>
+              <li><a href="#walkthrough" class="nav-link">03 · 机制实录演示</a></li>
+              <li><a href="#showcase" class="nav-link">04 · 软蒸馏产物对比</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+
+    <div class="sheet-wrap">
+      <main class="sheet">
+        <header class="sheet-bar">
+          <div class="sheet-bar-left">
+            <button class="icon-btn expand-btn" id="expandBtn" title="展开目录" aria-label="展开目录">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.2" stroke="currentColor" stroke-width="1.3"/>
+                <line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+            </button>
+            <div class="breadcrumb">
+              <strong>面向闭源前沿模型的 Agent 软蒸馏</strong><span class="sep">/</span><span id="crumbCurrent">方法概览</span>
+            </div>
+          </div>
+        </header>
+
+        <nav class="mobile-nav" id="mobileNav" aria-label="移动端章节导航">
+          <a href="#overview" class="active">方法概览</a>
+          <a href="#timing">01 自适应最小干预</a>
+          <a href="#extraction">02 上限牵引与认知补位</a>
+          <a href="#walkthrough">03 机制实录演示</a>
+          <a href="#showcase">04 软蒸馏产物对比</a>
+        </nav>
+
+        <div class="doc-canvas">
+          <!-- 0. 方法概览 -->
+          <section id="overview">
+            <div class="prose">
+              <h1 class="hero-title">面向闭源前沿模型的 Agent 软蒸馏</h1>
+              <p class="hero-lead">
+                直接抓取闭源前沿模型长程编码轨迹的硬蒸馏路径，普遍受制于接口风控拦截、原始思考链隐藏以及外部轨迹与自有模型策略分布偏移；而自有学生模型独立执行复杂生成任务时，又常在早期锁死低上限框架且存在多模态自检盲区。本方法以过程级软蒸馏替代硬抓取，围绕自适应最小干预与上限牵引认知补位两条核心思想构建师生协同机制：闭源前沿模型作为学生不可见的场外教师，非必要不打断学生自主推进，仅在决定质量上限的关键承诺节点动态介入，打破初始平庸框架并补齐学生缺失的认知环节；整条环境探索、代码构建与验证修复轨迹全程由学生亲手自然生成，兼得前沿级产物水准与自有模型原生分布轨迹。
+              </p>
+            </div>
+
+            <div class="wide">
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 0 · 从硬蒸馏受阻到过程级软蒸馏的核心设计框架</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 256" aria-label="硬蒸馏受阻与过程级软蒸馏核心思想架构图">
+                    <defs>
+                      <marker id="arr0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr0b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Left Block: Hard Distillation Bottlenecks -->
+                    <rect x="14" y="18" width="188" height="220" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="108" y="43" text-anchor="middle" font-size="12.1" font-weight="600" fill="#111318">传统硬蒸馏三重受阻</text>
+
+                    <rect x="26" y="56" width="164" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="108" y="76" text-anchor="middle" font-size="11.1" font-weight="580" fill="#111318">长程代跑触发接口风控</text>
+                    <text x="108" y="94" text-anchor="middle" font-size="10.1" fill="#5c6470">百步轨迹抓取易被识别拦截</text>
+
+                    <rect x="26" y="116" width="164" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="108" y="136" text-anchor="middle" font-size="11.1" font-weight="580" fill="#111318">原始思考链黑盒隐藏</text>
+                    <text x="108" y="154" text-anchor="middle" font-size="10.1" fill="#5c6470">无法获取闭源模型内部推理</text>
+
+                    <rect x="26" y="176" width="164" height="50" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="108" y="196" text-anchor="middle" font-size="11.1" font-weight="580" fill="#111318">动作分布与自有模型错位</text>
+                    <text x="108" y="214" text-anchor="middle" font-size="10.1" fill="#5c6470">工具习惯与编码风格不兼容</text>
+
+                    <!-- Center Block: Process-Level Soft Distillation (2 Core Thoughts + Student Native Session) -->
+                    <rect x="228" y="18" width="452" height="220" rx="10" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="246" y="43" font-size="12.1" font-weight="600" fill="#111318">过程级软蒸馏的两条核心设计思想</text>
+
+                    <!-- Upper Row: 2 Uniform Soft-Blue Core Thought Cards -->
+                    <rect x="244" y="56" width="202" height="70" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="345" y="79" text-anchor="middle" font-size="11.4" font-weight="600" fill="#2563eb">自适应最小干预</text>
+                    <text x="345" y="98" text-anchor="middle" font-size="10.2" fill="#272b33">非必要不介入 · 保护自主推理连续性</text>
+                    <text x="345" y="114" text-anchor="middle" font-size="10.1" fill="#5c6470">随任务复杂度与进展动态演进介入点</text>
+
+                    <rect x="462" y="56" width="202" height="70" rx="7" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="563" y="79" text-anchor="middle" font-size="11.4" font-weight="600" fill="#2563eb">上限牵引与认知补位</text>
+                    <text x="563" y="98" text-anchor="middle" font-size="10.2" fill="#272b33">独立审视破除平庸框架 · 不代写代码</text>
+                    <text x="563" y="114" text-anchor="middle" font-size="10.1" fill="#5c6470">按认知缺口协同纠偏并隐式内化先验</text>
+
+                    <!-- Lower Row: Student Native Trajectory Execution -->
+                    <rect x="244" y="152" width="420" height="74" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="454" y="176" text-anchor="middle" font-size="11.5" font-weight="600" fill="#111318">学生模型无感独立执行 · 唯一代码与轨迹生成主体</text>
+                    <text x="454" y="196" text-anchor="middle" font-size="10.5" fill="#272b33">自主探查构思 → 核心底座构建 → 多轮渲染核验 → 修复收敛</text>
+                    <text x="454" y="214" text-anchor="middle" font-size="10.2" fill="#5c6470">完整保留自有模型原生思考链与工具调用分布</text>
+
+                    <!-- Right Block: Dual Deliverables -->
+                    <rect x="706" y="18" width="160" height="220" rx="9" fill="#fafafb" stroke="#d5d9e0"/>
+                    <text x="786" y="43" text-anchor="middle" font-size="12.1" font-weight="600" fill="#111318">软蒸馏双重产出</text>
+
+                    <rect x="718" y="62" width="136" height="72" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="786" y="87" text-anchor="middle" font-size="11.2" font-weight="580" fill="#111318">前沿级高质量产物</text>
+                    <text x="786" y="106" text-anchor="middle" font-size="10.1" fill="#5c6470">跳出初始低维框架</text>
+                    <text x="786" y="122" text-anchor="middle" font-size="10.1" fill="#8b929e">突破学生独跑上限</text>
+
+                    <rect x="718" y="148" width="136" height="74" rx="7" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="786" y="173" text-anchor="middle" font-size="11.2" font-weight="580" fill="#111318">原生自然长程轨迹</text>
+                    <text x="786" y="192" text-anchor="middle" font-size="10.1" fill="#5c6470">思考链透明无截断</text>
+                    <text x="786" y="208" text-anchor="middle" font-size="10.1" fill="#8b929e">规避硬蒸馏风控限制</text>
+
+                    <line x1="202" y1="128" x2="225" y2="128" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+                    <line x1="446" y1="91" x2="459" y2="91" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+                    <line x1="345" y1="152" x2="345" y2="129" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr0)"/>
+                    <line x1="563" y1="126" x2="563" y2="149" stroke="#2563eb" stroke-width="1.3" marker-end="url(#arr0b)"/>
+                    <line x1="680" y1="128" x2="703" y2="128" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr0)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- 1. 自适应最小干预 -->
+          <section id="timing">
+            <div class="prose">
+              <h2>自适应最小干预：非必要不打断，随任务演进动态择机</h2>
+              <p class="section-intro">
+                师生交互的首要矛盾在于介入时机：迭代实验表明，按固定步数或每出新图就密集介入，大量提示会在学生完成自我核对前到达，不仅切碎原生推理链，还会诱发学生提前放弃自主优化；反之若只靠固定规则死等学生停下或准备交付才介入，上下文中往往已堆满次优框架代码，受既有代码牵制难以真正重塑结构。为此本方法摒弃跨任务硬编码步数与单一停点规则，确立非必要不介入的自适应最小干预思想，由掌握全局任务信息的教师结合任务复杂度与实时进展动态递推介入节点，在保护长段自主探索的同时精准卡住决定质量上限的拐点。
+              </p>
+
+              <div class="feature-grid-3">
+                <div class="feature-col">
+                  <div class="feature-num">01</div>
+                  <div class="feature-title">默认静默放行，保护自主修正空间</div>
+                  <p class="feature-desc">
+                    只要学生仍在有效推进或所选路线在质量上限上不输更优方案，教师即保持静默而不强加个人偏好；旁路门控复用学生同模型与当前上下文核对已完成事实，判断过程不写入学生对话，未达约定节点时静默放行。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">02</div>
+                  <div class="feature-title">按任务复杂度锚定首次承诺边界</div>
+                  <p class="feature-desc">
+                    开局教师先读题不发话，仅按任务实现路线复杂度自适应设定首检点：常规单一路线任务直接放手至初版完成，复杂开放任务则锚定在探查结束刚定整体方案、大规模实现代码尚未落盘的首次承诺边界。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">03</div>
+                  <div class="feature-title">核心原型先验与早产自愈重挂</div>
+                  <p class="feature-desc">
+                    方案期拔高路线后，若核心底座仍存结构拓扑或性能风险，下次节点先锚定在最小可检验原型跑通之时，避免堆完外围模块再整盘返工；若门控过早触发而方案尚未成型，教师自动重挂原节点确保规划审查不漏检。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="wide">
+              <div class="diagram-split-2">
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1A · 介入时机机制的三阶段设计演进</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 432 214" aria-label="介入时机机制演进对比图">
+                      <rect x="6" y="8" width="420" height="58" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="22" y="31" font-size="12.2" font-weight="600" fill="#111318">高频密集轮询 · 按固定步数或每次出图触发</text>
+                      <text x="22" y="51" font-size="11.1" fill="#5c6470">提示早于学生自检到达，切碎原生推理链并诱发过早收敛</text>
+
+                      <rect x="6" y="78" width="420" height="58" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="22" y="101" font-size="12.2" font-weight="600" fill="#111318">固定停点介入 · 死等学生自认做完或卡住才触发</text>
+                      <text x="22" y="121" font-size="11.1" fill="#5c6470">大段次优代码已落盘定型，后期只能局部修补难提上限</text>
+
+                      <rect x="6" y="148" width="420" height="58" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.3"/>
+                      <text x="22" y="171" font-size="12.2" font-weight="600" fill="#2563eb">自适应最小干预 · 非必要不介入，随任务复杂度动态择机</text>
+                      <text x="22" y="191" font-size="11.1" fill="#272b33">精准卡住首次承诺点与核心原型点，兼顾上限跃迁与自然轨迹</text>
+                    </svg>
+                  </div>
+                </figure>
+
+                <figure class="diagram-card">
+                  <div class="diagram-head">
+                    <span class="diagram-title">图 1B · 自适应最小干预的动态择机时间轴</span>
+                  </div>
+                  <div class="diagram-body">
+                    <svg viewBox="0 0 432 214" aria-label="自适应最小干预动态择机时间轴图">
+                      <defs>
+                        <marker id="arr1b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                        </marker>
+                        <marker id="arr1n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                        </marker>
+                      </defs>
+
+                      <!-- Top Soft-Blue Track -->
+                      <rect x="6" y="10" width="420" height="86" rx="8" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                      <text x="18" y="30" font-size="11.3" font-weight="600" fill="#2563eb">场外自适应时机递推 · 按风险阶段动态演进</text>
+
+                      <rect x="18" y="42" width="122" height="42" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="79" y="60" text-anchor="middle" font-size="10.5" font-weight="580" fill="#111318">首次方案承诺点</text>
+                      <text x="79" y="75" text-anchor="middle" font-size="9.8" fill="#5c6470">刚定路线未堆次优代码</text>
+
+                      <rect x="155" y="42" width="122" height="42" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="216" y="60" text-anchor="middle" font-size="10.5" font-weight="580" fill="#111318">核心底座原型点</text>
+                      <text x="216" y="75" text-anchor="middle" font-size="9.8" fill="#5c6470">主体最小原型首测过关</text>
+
+                      <rect x="292" y="42" width="122" height="42" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+                      <text x="353" y="60" text-anchor="middle" font-size="10.5" font-weight="580" fill="#111318">收尾验收达标停用</text>
+                      <text x="353" y="75" text-anchor="middle" font-size="9.8" fill="#5c6470">无实质差距即静默放行</text>
+
+                      <!-- Bottom Neutral Track -->
+                      <rect x="6" y="118" width="420" height="86" rx="8" fill="#ffffff" stroke="#d5d9e0"/>
+                      <text x="18" y="138" font-size="11.3" font-weight="600" fill="#111318">学生原生轨迹层 · 默认零打扰连续自主推进</text>
+
+                      <rect x="18" y="150" width="122" height="42" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="79" y="168" text-anchor="middle" font-size="10.4" fill="#272b33">环境探查与全局构思</text>
+                      <text x="79" y="183" text-anchor="middle" font-size="9.7" fill="#8b929e">未定案前绝不抢方向</text>
+
+                      <rect x="155" y="150" width="122" height="42" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="216" y="168" text-anchor="middle" font-size="10.4" fill="#272b33">高上限底座构建实测</text>
+                      <text x="216" y="183" text-anchor="middle" font-size="9.7" fill="#8b929e">学生亲手落实架构跃迁</text>
+
+                      <rect x="292" y="150" width="122" height="42" rx="6" fill="#fafafb" stroke="#d5d9e0"/>
+                      <text x="353" y="168" text-anchor="middle" font-size="10.4" fill="#272b33">完整扩展与自主收敛</text>
+                      <text x="353" y="183" text-anchor="middle" font-size="9.7" fill="#8b929e">沉淀连贯原生训练轨迹</text>
+
+                      <line x1="140" y1="171" x2="152" y2="171" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr1n)"/>
+                      <line x1="277" y1="171" x2="289" y2="171" stroke="#94a3b8" stroke-width="1.3" marker-end="url(#arr1n)"/>
+                      <line x1="79" y1="96" x2="79" y2="115" stroke="#2563eb" stroke-width="1.2" marker-end="url(#arr1b)"/>
+                      <line x1="216" y1="96" x2="216" y2="115" stroke="#2563eb" stroke-width="1.2" marker-end="url(#arr1b)"/>
+                    </svg>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. 上限牵引与认知补位 -->
+          <section id="extraction">
+            <div class="prose">
+              <h2>上限牵引与认知补位：跳出初始平庸框架，只补关键认知缺口</h2>
+              <p class="section-intro">
+                在极少数次介入窗口内，教师怎样给反馈直接决定软蒸馏的成败：若让同一教师长程陪跑或顺着学生的口头自述挑局部毛病，教师极易被学生的初始思路带偏，沦为在低维框架上调参数的修补匠；若每次只挤牙膏式单点提醒，又会导致大量修改出现改好一处、碰坏别处的反复拉锯；而若直接代写代码或透露标准答案，学生轨迹便退化为机械抄写。为此本方法围绕上限牵引与按需认知补位建立反馈机制，将闭源前沿模型的高维先验转化为不代写、不泄题的高杠杆认知引导。
+              </p>
+
+              <div class="feature-grid-3">
+                <div class="feature-col">
+                  <div class="feature-num">01</div>
+                  <div class="feature-title">独立全局审视，破除低上限框架锁定</div>
+                  <p class="feature-desc">
+                    每次唤醒均由独立教师跳出历史会话包袱，不看旧提示也不轻信学生自述，直接审查学生执行轨迹与工作区产物；在方案期优先推演当前环境可达的质量上限，果断否决能跑通但锁死上限的次优实现框架。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">02</div>
+                  <div class="feature-title">按认知缺口渐进补位，耦合缺陷协同纠偏</div>
+                  <p class="feature-desc">
+                    依据学生离独立解决还差哪一步决定提示深度，支持从指明核查方式、附证据指出差距到直给改法按需适配；同时回溯历史修改回归情况，将改一处会牵动另一处的耦合差距打包一次说清，消除零碎返工。
+                  </p>
+                </div>
+                <div class="feature-col">
+                  <div class="feature-num">03</div>
+                  <div class="feature-title">隐式先验内化引导，特权真值物理隔离</div>
+                  <p class="feature-desc">
+                    反馈以无角色环境上下文注入，学生全程不知教师存在；对带参考源码或验证器的任务，特权材料仅在诊断瞬间临时挂载给场外教师并查完即删，由教师消化后内化为学生可自主核验的差距指引。
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="wide">
+              <figure class="diagram-card">
+                <div class="diagram-head">
+                  <span class="diagram-title">图 2 · 单次唤醒内的上限审视、认知补位与隐式先验转化闭环</span>
+                </div>
+                <div class="diagram-body">
+                  <svg viewBox="0 0 880 250" aria-label="上限牵引与认知补位闭环流程图">
+                    <defs>
+                      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/>
+                      </marker>
+                      <marker id="arr2b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+                      </marker>
+                    </defs>
+
+                    <!-- Box 1: Adaptive Timing Appointment -->
+                    <rect x="14" y="18" width="192" height="100" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="110" y="42" text-anchor="middle" font-size="11.8" font-weight="600" fill="#2563eb">1 · 按任务复杂度定首检</text>
+                    <text x="110" y="63" text-anchor="middle" font-size="10.7" fill="#272b33">开局读题不发话、不抢规划</text>
+                    <text x="110" y="82" text-anchor="middle" font-size="10.7" fill="#272b33">复杂任务锚定首次承诺边界</text>
+                    <text x="110" y="100" text-anchor="middle" font-size="10.6" fill="#5c6470">单一路线任务直放初版完成</text>
+
+                    <!-- Box 2: Student Native Execution -->
+                    <rect x="236" y="18" width="198" height="100" rx="9" fill="#ffffff" stroke="#d5d9e0"/>
+                    <text x="335" y="42" text-anchor="middle" font-size="11.8" font-weight="600" fill="#111318">2 · 学生无感自主构建</text>
+                    <text x="335" y="63" text-anchor="middle" font-size="10.7" fill="#272b33">独立探查构思、编码与渲染</text>
+                    <text x="335" y="82" text-anchor="middle" font-size="10.7" fill="#5c6470">不知教师存在 · 唯一交付主体</text>
+                    <text x="335" y="100" text-anchor="middle" font-size="10.4" fill="#8b929e">全程生成自有模型原生思考轨迹</text>
+
+                    <!-- Box 3: Self-Consistent Silent Gate -->
+                    <rect x="464" y="18" width="192" height="100" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="560" y="42" text-anchor="middle" font-size="11.8" font-weight="600" fill="#2563eb">3 · 旁路门控完成态自检</text>
+                    <text x="560" y="63" text-anchor="middle" font-size="10.7" fill="#272b33">同模型严格核对已完成事实</text>
+                    <text x="560" y="82" text-anchor="middle" font-size="10.7" fill="#272b33">问答不进对话 · 未到静默放行</text>
+                    <text x="560" y="100" text-anchor="middle" font-size="10.4" fill="#5c6470">非必要不打断学生连续推理</text>
+
+                    <!-- Box 4: Stateless Ceiling Audit & Prior Translation -->
+                    <rect x="686" y="18" width="180" height="214" rx="10" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="776" y="42" text-anchor="middle" font-size="11.8" font-weight="600" fill="#2563eb">4 · 独立全局上限审视</text>
+
+                    <rect x="700" y="54" width="152" height="50" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="776" y="74" text-anchor="middle" font-size="10.9" font-weight="580" fill="#111318">拷问框架上限与真实产物</text>
+                    <text x="776" y="92" text-anchor="middle" font-size="10.1" fill="#5c6470">不被学生自述与旧思路带偏</text>
+
+                    <rect x="700" y="112" width="152" height="50" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="776" y="132" text-anchor="middle" font-size="10.9" font-weight="580" fill="#111318">回溯历史回归与特权真值</text>
+                    <text x="776" y="150" text-anchor="middle" font-size="10.1" fill="#5c6470">真值场外隔离 · 消化不泄题</text>
+
+                    <rect x="700" y="170" width="152" height="48" rx="7" fill="#ffffff" stroke="#bfdbfe"/>
+                    <text x="776" y="190" text-anchor="middle" font-size="10.9" font-weight="580" fill="#111318">按认知缺口生成协同补位</text>
+                    <text x="776" y="207" text-anchor="middle" font-size="10.1" fill="#5c6470">动态递推下一阶段验证节点</text>
+
+                    <!-- Box 5: Cognitive Gap-Filling & Trajectory Continuation -->
+                    <rect x="236" y="154" width="420" height="78" rx="9" fill="#eff4ff" stroke="#93c5fd" stroke-width="1.2"/>
+                    <text x="446" y="177" text-anchor="middle" font-size="11.8" font-weight="600" fill="#2563eb">5 · 无角色注入认知增量，驱动学生亲手跃迁与重构</text>
+                    <text x="446" y="198" text-anchor="middle" font-size="10.8" fill="#272b33">· 承诺早期：否决低上限次优路线，牵引至高上限架构并先验最小核心原型</text>
+                    <text x="446" y="217" text-anchor="middle" font-size="10.8" fill="#272b33">· 迭代打磨：只补缺失认知环节，耦合缺陷协同纠偏，同量级合法路线静默放行</text>
+
+                    <line x1="206" y1="68" x2="233" y2="68" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr2)"/>
+                    <path d="M 110 118 L 110 136 L 560 136 L 560 121" fill="none" stroke="#93c5fd" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr2b)"/>
+                    <line x1="434" y1="68" x2="461" y2="68" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arr2)"/>
+                    <line x1="656" y1="68" x2="683" y2="68" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr2b)"/>
+                    <text x="670" y="59" text-anchor="middle" font-size="10" fill="#2563eb">到点</text>
+
+                    <line x1="686" y1="194" x2="659" y2="194" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr2b)"/>
+                    <line x1="335" y1="154" x2="335" y2="121" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arr2b)"/>
+                    <line x1="560" y1="154" x2="560" y2="121" stroke="#93c5fd" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arr2b)"/>
+                  </svg>
+                </div>
+              </figure>
+            </div>
+          </section>
+
+          <!-- 3. 机制实录演示（轨迹门控与三次反馈闭环） -->
+          <section id="walkthrough">
+            <div class="prose">
+              <h2 class="with-legend">机制实录演示</h2>
+              <p class="showcase-legend">c02-nh90 直升机　|　Agent 轨迹流动 → 旁路门控逐轮判断 → 关键节点三次教师反馈与修复跃升</p>
+            </div>
+
+            <div class="wide">
+              <div class="walkthrough-card">
+                <div class="walkthrough-head">
+                  <span class="walkthrough-title">实时轨迹门控与三次闭环演进</span>
+                  <div class="walkthrough-chapters" id="mechChapters" role="group" aria-label="演示阶段跳转">
+                    <button type="button" class="chapter-btn active" data-time="0" data-end="3.0">任务输入</button>
+                    <button type="button" class="chapter-btn" data-time="3.0" data-end="12.8">循环1 · 几何成型</button>
+                    <button type="button" class="chapter-btn" data-time="12.8" data-end="22.6">循环2 · 比例与天空</button>
+                    <button type="button" class="chapter-btn" data-time="22.6" data-end="34.5">循环3 · 精修收官</button>
+                  </div>
+                </div>
+                <div class="walkthrough-stage" style="border-bottom:none;">
+                  <video id="mechVideo" controls preload="metadata" playsinline poster="media/mechanism_demo.jpg">
+                    <source src="media/mechanism_demo.mp4" type="video/mp4" />
+                  </video>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. 软蒸馏产物实效对比 -->
+          <section id="showcase">
+            <div class="prose">
+              <h2 class="with-legend">软蒸馏产物实效对比：同步多视角环绕与局部细节样例</h2>
+              <p class="showcase-legend">左：学生模型独立生成　|　右：前沿教师软蒸馏指导生成</p>
+            </div>
+
+            <div class="wide">
+              <div class="sample-grid" id="sdGrid">
+                
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_01_chair_c04.mp4"
+                  data-poster="media/mt_01_chair_c04.jpg"
+                  data-title="多面体折纸椅"
+                  data-cat="前沿软蒸馏 · 工业器物"
+                  aria-label="播放 多面体折纸椅 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_01_chair_c04.jpg" alt="多面体折纸椅" loading="lazy" />
+                    <span class="score-badge badge-bottom">同步环绕 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">多面体折纸椅</h3>
+                      <span class="sample-cat">工业器物</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_02_chinese_dragon_c35.mp4"
+                  data-poster="media/mt_02_chinese_dragon_c35.jpg"
+                  data-title="水墨山川东方盘龙"
+                  data-cat="前沿软蒸馏 · 东方生物"
+                  aria-label="播放 水墨山川东方盘龙 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_02_chinese_dragon_c35.jpg" alt="水墨山川东方盘龙" loading="lazy" />
+                    <span class="score-badge badge-bottom">穿云游弋 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">水墨山川东方盘龙</h3>
+                      <span class="sample-cat">东方生物</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_03_helicopter_nh90_c02.mp4"
+                  data-poster="media/mt_03_helicopter_nh90_c02.jpg"
+                  data-title="NH90 武装战术直升机"
+                  data-cat="前沿软蒸馏 · 航空载具"
+                  aria-label="播放 NH90 武装战术直升机 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_03_helicopter_nh90_c02.jpg" alt="NH90 武装战术直升机" loading="lazy" />
+                    <span class="score-badge badge-bottom">同步环绕 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">NH90 武装战术直升机</h3>
+                      <span class="sample-cat">航空载具</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_04_turbofan_engine_c29.mp4"
+                  data-poster="media/mt_04_turbofan_engine_c29.jpg"
+                  data-title="高涵道比双转子涡扇发动机"
+                  data-cat="前沿软蒸馏 · 航空机械"
+                  aria-label="播放 高涵道比双转子涡扇发动机 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_04_turbofan_engine_c29.jpg" alt="高涵道比双转子涡扇发动机" loading="lazy" />
+                    <span class="score-badge badge-bottom">双转子运转 + 爆炸透视</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">高涵道比双转子涡扇发动机</h3>
+                      <span class="sample-cat">航空机械</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_05_koi_landing_vc114.mp4"
+                  data-poster="media/mt_05_koi_landing_vc114.jpg"
+                  data-title="FinSmith 红底锦鲤品牌页"
+                  data-cat="前沿软蒸馏 · 品牌交互页"
+                  aria-label="播放 FinSmith 红底锦鲤品牌页 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_05_koi_landing_vc114.jpg" alt="FinSmith 红底锦鲤品牌页" loading="lazy" />
+                    <span class="score-badge badge-bottom">交互动效对比</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">FinSmith 红底锦鲤品牌页</h3>
+                      <span class="sample-cat">品牌交互页</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_06_aircraft_carrier_c01.mp4"
+                  data-poster="media/mt_06_aircraft_carrier_c01.jpg"
+                  data-title="福特级核动力航母"
+                  data-cat="前沿软蒸馏 · 舰船载具"
+                  aria-label="播放 福特级核动力航母 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_06_aircraft_carrier_c01.jpg" alt="福特级核动力航母" loading="lazy" />
+                    <span class="score-badge badge-bottom">同步航拍 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">福特级核动力航母</h3>
+                      <span class="sample-cat">舰船载具</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_07_bionic_hand_c12.mp4"
+                  data-poster="media/mt_07_bionic_hand_c12.jpg"
+                  data-title="半透明仿生机械手"
+                  data-cat="前沿软蒸馏 · 精密机械"
+                  aria-label="播放 半透明仿生机械手 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_07_bionic_hand_c12.jpg" alt="半透明仿生机械手" loading="lazy" />
+                    <span class="score-badge badge-bottom">同步环绕 + 握拢态</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">半透明仿生机械手</h3>
+                      <span class="sample-cat">精密机械</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_08_porsche_911_c19.mp4"
+                  data-poster="media/mt_08_porsche_911_c19.jpg"
+                  data-title="保时捷 911 GT3 RS"
+                  data-cat="前沿软蒸馏 · 汽车工业"
+                  aria-label="播放 保时捷 911 GT3 RS 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_08_porsche_911_c19.jpg" alt="保时捷 911 GT3 RS" loading="lazy" />
+                    <span class="score-badge badge-bottom">悬浮自组装 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">保时捷 911 GT3 RS</h3>
+                      <span class="sample-cat">汽车工业</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_09_spacex_starship_c21.mp4"
+                  data-poster="media/mt_09_spacex_starship_c21.jpg"
+                  data-title="SpaceX 星舰全栈点火升空"
+                  data-cat="前沿软蒸馏 · 航天工程"
+                  aria-label="播放 SpaceX 星舰全栈点火升空 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_09_spacex_starship_c21.jpg" alt="SpaceX 星舰全栈点火升空" loading="lazy" />
+                    <span class="score-badge badge-bottom">点火升空 + 塔架捕获</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">SpaceX 星舰全栈点火升空</h3>
+                      <span class="sample-cat">航天工程</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_10_astronaut_eva_c28.mp4"
+                  data-poster="media/mt_10_astronaut_eva_c28.jpg"
+                  data-title="EVA 舱外宇航员全身复刻"
+                  data-cat="前沿软蒸馏 · 角色装备"
+                  aria-label="播放 EVA 舱外宇航员全身复刻 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_10_astronaut_eva_c28.jpg" alt="EVA 舱外宇航员全身复刻" loading="lazy" />
+                    <span class="score-badge badge-bottom">360° 全身 + 爆炸拆解</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">EVA 舱外宇航员全身复刻</h3>
+                      <span class="sample-cat">角色装备</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_11_raspberry_tart_c30.mp4"
+                  data-poster="media/mt_11_raspberry_tart_c30.jpg"
+                  data-title="糖粉覆盆子酥皮挞"
+                  data-cat="前沿软蒸馏 · 材质微距"
+                  aria-label="播放 糖粉覆盆子酥皮挞 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_11_raspberry_tart_c30.jpg" alt="糖粉覆盆子酥皮挞" loading="lazy" />
+                    <span class="score-badge badge-bottom">360° 微距 + 剖面</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">糖粉覆盆子酥皮挞</h3>
+                      <span class="sample-cat">材质微距</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_12_trex_roar_c31.mp4"
+                  data-poster="media/mt_12_trex_roar_c31.jpg"
+                  data-title="解剖级霸王龙"
+                  data-cat="前沿软蒸馏 · 古生物解剖"
+                  aria-label="播放 解剖级霸王龙 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_12_trex_roar_c31.jpg" alt="解剖级霸王龙" loading="lazy" />
+                    <span class="score-badge badge-bottom">咆哮张颚 + 迈步循环</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">解剖级霸王龙</h3>
+                      <span class="sample-cat">古生物解剖</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_13_macaw_plumage_c36.mp4"
+                  data-poster="media/mt_13_macaw_plumage_c36.jpg"
+                  data-title="蓝绿金刚鹦鹉雕塑"
+                  data-cat="前沿软蒸馏 · 生物羽衣"
+                  aria-label="播放 蓝绿金刚鹦鹉雕塑 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_13_macaw_plumage_c36.jpg" alt="蓝绿金刚鹦鹉雕塑" loading="lazy" />
+                    <span class="score-badge badge-bottom">360° 环绕 + 羽衣微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">蓝绿金刚鹦鹉雕塑</h3>
+                      <span class="sample-cat">生物羽衣</span>
+                    </div>
+                  </div>
+                </article>
+
+                <article class="sample-card" tabindex="0" role="button"
+                  data-video="media/mt_14_pomegranate_arils_c37.mp4"
+                  data-poster="media/mt_14_pomegranate_arils_c37.jpg"
+                  data-title="鲜切红宝石石榴微距"
+                  data-cat="前沿软蒸馏 · 植物微距"
+                  aria-label="播放 鲜切红宝石石榴微距 对比视频">
+                  <div class="sample-thumb ratio-16-9">
+                    <img src="media/mt_14_pomegranate_arils_c37.jpg" alt="鲜切红宝石石榴微距" loading="lazy" />
+                    <span class="score-badge badge-bottom">震落交互 + 微距</span>
+                    <span class="play-pill" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.5 3.2L12.6 8L4.5 12.8V3.2Z"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="sample-body">
+                    <div class="sample-top">
+                      <h3 class="sample-title">鲜切红宝石石榴微距</h3>
+                      <span class="sample-cat">植物微距</span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <footer class="sheet-foot wide">
+            <a href="#overview">回到顶部 ↑</a>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Video Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+    <div class="lightbox-panel">
+      <div class="lightbox-head">
+        <div class="lightbox-info">
+          <div class="lightbox-title-row">
+            <span class="lightbox-title" id="lbTitle">案例标题</span>
+            <span class="lightbox-badge" id="lbCat">类别</span>
+            <span class="lightbox-badge" id="lbCount">1 / 14</span>
+          </div>
+          <div class="lightbox-desc" id="lbDesc"></div>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" id="lbSpeed" aria-label="切换播放倍速">倍速 1×</button>
+          <button type="button" class="lb-btn" id="lbPrev" aria-label="上一个案例">← 上一个</button>
+          <button type="button" class="lb-btn" id="lbNext" aria-label="下一个案例">下一个 →</button>
+          <button type="button" class="lb-btn" id="lbClose" aria-label="关闭预览">关闭 Esc</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lbStage">
+        <video id="lbVideo" controls loop playsinline preload="metadata"></video>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const workspace = document.getElementById("workspace");
+      const collapseBtn = document.getElementById("collapseBtn");
+      const expandBtn = document.getElementById("expandBtn");
+      if (collapseBtn && expandBtn) {
+        collapseBtn.addEventListener("click", function () {
+          workspace.classList.add("sidebar-collapsed");
+        });
+        expandBtn.addEventListener("click", function () {
+          workspace.classList.remove("sidebar-collapsed");
+        });
+      }
+
+      const sections = Array.from(document.querySelectorAll("main section[id]"));
+      const navLinks = Array.from(document.querySelectorAll("#sidebarNav .nav-link, #mobileNav a"));
+      const crumbCurrent = document.getElementById("crumbCurrent");
+
+      function syncNav() {
+        const scrollY = window.scrollY + 120;
+        let current = sections[0];
+        for (let i = 0; i < sections.length; i++) {
+          if (sections[i].offsetTop <= scrollY) current = sections[i];
+        }
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40) {
+          current = sections[sections.length - 1];
+        }
+        if (!current) return;
+        const targetHref = "#" + current.id;
+        navLinks.forEach(function (link) {
+          const isMatch = link.getAttribute("href") === targetHref;
+          link.classList.toggle("active", isMatch);
+          if (isMatch && link.closest("#sidebarNav") && crumbCurrent) {
+            crumbCurrent.textContent = link.textContent.replace(/^\d+\s*·\s*/, "").trim();
+          }
+        });
+      }
+
+      window.addEventListener("scroll", syncNav, { passive: true });
+      syncNav();
+
+      /* Background Video & Image Preloader */
+      const preloadedVideoMap = new Map();
+      const inFlightVideoMap = new Map();
+      const preloadQueue = [];
+      let activePreloadWorkers = 0;
+      const MAX_PRELOAD_WORKERS = 3;
+
+      function enqueueVideos(urls, front) {
+        const list = front ? urls.slice().reverse() : urls;
+        list.forEach(function (src) {
+          if (!src || preloadedVideoMap.has(src) || inFlightVideoMap.has(src)) return;
+          const existingIdx = preloadQueue.indexOf(src);
+          if (existingIdx !== -1) {
+            if (!front) return;
+            preloadQueue.splice(existingIdx, 1);
+          }
+          if (front) {
+            preloadQueue.unshift(src);
+          } else {
+            preloadQueue.push(src);
+          }
+        });
+        pumpPreloadQueue();
+      }
+
+      function preloadSingleVideo(src) {
+        if (!src) return Promise.resolve("");
+        if (preloadedVideoMap.has(src)) return Promise.resolve(preloadedVideoMap.get(src));
+        if (inFlightVideoMap.has(src)) return inFlightVideoMap.get(src);
+        const task = fetch(src, { credentials: "same-origin" })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp.blob();
+          })
+          .then(function (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            preloadedVideoMap.set(src, blobUrl);
+            document.querySelectorAll('.sample-card[data-video="' + src.replace(/"/g, '\"') + '"]').forEach(function (el) {
+              el.setAttribute("data-preloaded", "1");
+            });
+            return blobUrl;
+          })
+          .catch(function () {
+            return "";
+          })
+          .finally(function () {
+            inFlightVideoMap.delete(src);
+          });
+        inFlightVideoMap.set(src, task);
+        return task;
+      }
+
+      function pumpPreloadQueue() {
+        while (activePreloadWorkers < MAX_PRELOAD_WORKERS && preloadQueue.length > 0) {
+          const nextSrc = preloadQueue.shift();
+          if (!nextSrc || preloadedVideoMap.has(nextSrc) || inFlightVideoMap.has(nextSrc)) continue;
+          activePreloadWorkers++;
+          preloadSingleVideo(nextSrc).finally(function () {
+            activePreloadWorkers--;
+            pumpPreloadQueue();
+          });
+        }
+      }
+
+      function startBackgroundPreload() {
+        Array.from(document.querySelectorAll('img[loading="lazy"]')).forEach(function (img) {
+          img.loading = "eager";
+          const s = img.getAttribute("src");
+          if (s) {
+            const preImg = new Image();
+            preImg.src = s;
+          }
+        });
+        const urls = Array.from(document.querySelectorAll(".sample-card[data-video]"))
+          .map(function (c) { return c.getAttribute("data-video"); })
+          .filter(Boolean);
+        enqueueVideos(urls, false);
+      }
+
+      if (document.readyState === "complete") {
+        setTimeout(startBackgroundPreload, 250);
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(startBackgroundPreload, 250);
+        }, { once: true });
+      }
+
+      /* Fullscreen Video Lightbox */
+      const lb = document.getElementById("lightbox");
+      const lbVideo = document.getElementById("lbVideo");
+      const lbTitle = document.getElementById("lbTitle");
+      const lbCat = document.getElementById("lbCat");
+      const lbDesc = document.getElementById("lbDesc");
+      const lbCount = document.getElementById("lbCount");
+      const lbSpeed = document.getElementById("lbSpeed");
+      const SPEEDS = [1, 1.5, 2];
+      let speedIdx = 0;
+      let activeCards = [];
+      let activeIdx = 0;
+
+      function getCardGroup(card) {
+        const grid = card.closest(".sample-grid");
+        if (grid) {
+          return Array.from(grid.querySelectorAll(".sample-card"));
+        }
+        return [card];
+      }
+
+      function applyPlaybackSpeed() {
+        const rate = SPEEDS[speedIdx];
+        lbVideo.defaultPlaybackRate = rate;
+        lbVideo.playbackRate = rate;
+        if (lbSpeed) lbSpeed.textContent = "倍速 " + rate + "×";
+      }
+
+      if (lbSpeed) {
+        lbSpeed.addEventListener("click", function (e) {
+          e.stopPropagation();
+          speedIdx = (speedIdx + 1) % SPEEDS.length;
+          applyPlaybackSpeed();
+        });
+      }
+
+      function openLightbox(cards, idx) {
+        if (!cards.length) return;
+        activeCards = cards;
+        activeIdx = (idx + cards.length) % cards.length;
+        const card = activeCards[activeIdx];
+        const videoSrc = card.getAttribute("data-video");
+        const posterSrc = card.getAttribute("data-poster");
+        const title = card.getAttribute("data-title") || "";
+        const cat = card.getAttribute("data-cat") || "";
+        const desc = card.getAttribute("data-desc") || "";
+
+        lbTitle.textContent = title;
+        lbCat.textContent = cat;
+        lbDesc.textContent = desc;
+        lbDesc.style.display = desc ? "block" : "none";
+        lbCount.textContent = (activeIdx + 1) + " / " + activeCards.length;
+
+        lbVideo.pause();
+        lbVideo.setAttribute("poster", posterSrc || "");
+        lbVideo.setAttribute("src", preloadedVideoMap.get(videoSrc) || videoSrc);
+        if (activeCards.length > 1) {
+          const nextCard = activeCards[(activeIdx + 1) % activeCards.length];
+          const prevCard = activeCards[(activeIdx - 1 + activeCards.length) % activeCards.length];
+          enqueueVideos([
+            videoSrc,
+            nextCard && nextCard.getAttribute("data-video"),
+            prevCard && prevCard.getAttribute("data-video")
+          ].filter(Boolean), true);
+        }
+        lbVideo.onloadedmetadata = function () {
+          applyPlaybackSpeed();
+        };
+        lbVideo.load();
+        applyPlaybackSpeed();
+        lb.classList.add("open");
+        const playPromise = lbVideo.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(function () {});
+        }
+      }
+
+      function closeLightbox() {
+        lb.classList.remove("open");
+        lbVideo.pause();
+        lbVideo.removeAttribute("src");
+        lbVideo.load();
+      }
+
+      function bindCardContainer(containerId) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.addEventListener("click", function (e) {
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+        el.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          const card = e.target.closest(".sample-card");
+          if (!card) return;
+          e.preventDefault();
+          const cards = getCardGroup(card);
+          const idx = cards.indexOf(card);
+          openLightbox(cards, idx >= 0 ? idx : 0);
+        });
+      }
+
+      bindCardContainer("sdGrid");
+
+      /* Mechanism Walkthrough Chapter Seek & Active Sync */
+      const mechVideo = document.getElementById("mechVideo");
+      const mechChapterBtns = Array.from(document.querySelectorAll("#mechChapters .chapter-btn"));
+      if (mechVideo && mechChapterBtns.length > 0) {
+        mechChapterBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const targetTime = parseFloat(btn.getAttribute("data-time") || "0");
+            mechVideo.currentTime = targetTime;
+            const p = mechVideo.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          });
+        });
+        mechVideo.addEventListener("timeupdate", function () {
+          const t = mechVideo.currentTime || 0;
+          mechChapterBtns.forEach(function (btn) {
+            const s = parseFloat(btn.getAttribute("data-time") || "0");
+            const e = parseFloat(btn.getAttribute("data-end") || "999");
+            btn.classList.toggle("active", t >= s && t < e);
+          });
+        });
+      }
+
+      document.getElementById("lbPrev").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx - 1);
+      });
+      document.getElementById("lbNext").addEventListener("click", function (e) {
+        e.stopPropagation();
+        openLightbox(activeCards, activeIdx + 1);
+      });
+      document.getElementById("lbClose").addEventListener("click", closeLightbox);
+      lb.addEventListener("click", function (e) {
+        if (e.target === lb || e.target.id === "lbStage") closeLightbox();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!lb.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") openLightbox(activeCards, activeIdx - 1);
+        if (e.key === "ArrowRight") openLightbox(activeCards, activeIdx + 1);
+      });
+    })();
+  </script>
+</body>
+</html>
